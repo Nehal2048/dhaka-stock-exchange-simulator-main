@@ -53,7 +53,7 @@ export function SignupForm() {
           We sent a confirmation link to <strong>{confirmEmail}</strong>. Open
           it to activate your account and log in.
         </p>
-        <p className="text-zinc-500 dark:text-zinc-400">
+        <p className="text-muted">
           No email after a few minutes? Check your spam folder.
         </p>
       </div>

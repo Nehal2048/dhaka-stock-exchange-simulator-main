@@ -75,7 +75,7 @@ export function MarketDashboard() {
 
   if (state.status === "loading") {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
+      <div className="flex flex-1 items-center justify-center text-sm text-muted">
         Loading market data…
       </div>
     );
@@ -84,10 +84,10 @@ export function MarketDashboard() {
   if (state.status === "error") {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="text-sm text-red-600 dark:text-red-400">{state.message}</p>
+        <p className="text-sm text-danger">{state.message}</p>
         <button
           onClick={() => location.reload()}
-          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
+          className="rounded-lg border border-border-strong px-3 py-1.5 text-sm hover:bg-surface-muted"
         >
           Retry
         </button>
@@ -96,14 +96,14 @@ export function MarketDashboard() {
   }
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-zinc-950">
+    <div className="flex flex-1 flex-col bg-background">
       <SiteHeader userName={state.user.name} />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight">
           Listed companies
         </h1>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="mt-1 text-sm text-muted">
           Reference data for companies on the Dhaka Stock Exchange.
         </p>
 
@@ -126,12 +126,12 @@ export function MarketDashboard() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by symbol or name"
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:max-w-xs dark:border-zinc-700 dark:bg-zinc-900"
+            className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 sm:max-w-xs"
           />
           <select
             value={sector}
             onChange={(e) => setSector(e.target.value)}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           >
             <option value="">All sectors</option>
             {sectors.map((s) => (
@@ -140,9 +140,9 @@ export function MarketDashboard() {
           </select>
         </div>
 
-        <div className="mt-4 overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="mt-4 overflow-x-auto rounded-xl border border-border bg-surface">
           <table className="w-full min-w-[960px] text-sm">
-            <thead className="bg-zinc-50 text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:bg-zinc-800/50 dark:text-zinc-400">
+            <thead className="bg-surface-muted text-left text-xs font-medium uppercase tracking-wide text-muted">
               <tr>
                 <Th>Symbol</Th>
                 <Th>Company</Th>
@@ -157,22 +157,22 @@ export function MarketDashboard() {
                 <Th>Margin</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <tbody className="divide-y divide-border">
               {visible.map((c) => (
                 <tr
                   key={c.symbol}
-                  className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
+                  className="hover:bg-surface-muted"
                 >
                   <Td className="font-mono font-semibold">
                     <Link
                       href={`/companies/${c.symbol}`}
-                      className="text-emerald-700 hover:underline dark:text-emerald-400"
+                      className="text-link hover:underline"
                     >
                       {c.symbol}
                     </Link>
                   </Td>
                   <Td>{c.name}</Td>
-                  <Td className="text-zinc-600 dark:text-zinc-400">
+                  <Td className="text-muted">
                     {c.sector}
                   </Td>
                   <Td>
@@ -187,7 +187,7 @@ export function MarketDashboard() {
                   <Td numeric>{number.format(c.shares_outstanding_mn)}</Td>
                   <Td
                     numeric
-                    className={c.eps < 0 ? "text-red-600 dark:text-red-400" : ""}
+                    className={c.eps < 0 ? "text-danger" : ""}
                   >
                     {number.format(c.eps)}
                   </Td>
@@ -200,7 +200,7 @@ export function MarketDashboard() {
                 <tr>
                   <td
                     colSpan={11}
-                    className="px-4 py-10 text-center text-zinc-500"
+                    className="px-4 py-10 text-center text-muted"
                   >
                     {companies.length === 0
                       ? "No companies in the database yet."
@@ -218,8 +218,8 @@ export function MarketDashboard() {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-      <dt className="text-xs text-zinc-500 dark:text-zinc-400">{label}</dt>
+    <div className="rounded-xl border border-border bg-surface px-4 py-3">
+      <dt className="text-xs text-muted">{label}</dt>
       <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
     </div>
   );

@@ -11,9 +11,9 @@ export function ComingSoon({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
+    <div className="rounded-xl border border-dashed border-border-strong p-8 text-center">
       <p className="font-medium">{feature}</p>
-      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+      <p className="mt-1 text-sm text-muted">
         Coming in Sprint 1 · {owner}
       </p>
       {children}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { Logo } from "./auth-card";
+import { ThemeToggle } from "./theme-toggle";
 
 // Shared top bar. All Sprint 1 links are already here so nobody needs to edit this file
 // during the sprint. Ask the project manager to add links for later sprints.
@@ -22,7 +23,7 @@ export function SiteHeader({ userName }: { userName?: string }) {
   }
 
   return (
-    <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2">
@@ -36,7 +37,7 @@ export function SiteHeader({ userName }: { userName?: string }) {
               <Link
                 key={link.href}
                 href={link.href}
-                className="text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                className="text-muted hover:text-foreground"
               >
                 {link.label}
               </Link>
@@ -44,14 +45,15 @@ export function SiteHeader({ userName }: { userName?: string }) {
           </nav>
         </div>
         <div className="flex items-center gap-3 text-sm">
+          <ThemeToggle />
           {userName && (
-            <span className="hidden text-zinc-600 md:inline dark:text-zinc-400">
+            <span className="hidden text-muted md:inline">
               {userName}
             </span>
           )}
           <button
             onClick={logout}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 font-medium transition hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            className="rounded-lg border border-border-strong px-3 py-1.5 font-medium transition hover:bg-surface-muted"
           >
             Log out
           </button>

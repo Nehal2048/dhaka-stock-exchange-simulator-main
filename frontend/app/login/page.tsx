@@ -15,7 +15,7 @@ export default function LoginPage() {
           New here?{" "}
           <Link
             href="/signup"
-            className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+            className="font-medium text-link hover:underline"
           >
             Create an account
           </Link>

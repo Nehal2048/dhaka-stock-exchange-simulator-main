@@ -33,7 +33,7 @@ export function ForgotPasswordForm() {
     return (
       <div className="space-y-3 text-sm">
         <FormNotice message={sent} />
-        <p className="text-zinc-500 dark:text-zinc-400">
+        <p className="text-muted">
           The link expires in an hour. No email after a few minutes? Check your
           spam folder.
         </p>

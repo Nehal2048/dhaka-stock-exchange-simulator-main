@@ -61,7 +61,7 @@ export function ResetPasswordForm() {
   }
 
   if (link.status === "checking") {
-    return <p className="text-sm text-zinc-500">Checking your reset link…</p>;
+    return <p className="text-sm text-muted">Checking your reset link…</p>;
   }
 
   if (link.status === "invalid") {
