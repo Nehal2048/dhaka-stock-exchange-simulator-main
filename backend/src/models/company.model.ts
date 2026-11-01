@@ -1,3 +1,4 @@
+// Feature 3: Listed Companies Directory · Owner: Tahmid
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { supabase } from '../config';
 

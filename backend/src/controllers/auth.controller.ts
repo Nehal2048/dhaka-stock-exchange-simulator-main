@@ -1,3 +1,4 @@
+// Feature 1: User Authentication and Profile Management · Owner: Toha
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { IsEmail, IsNotEmpty, Matches, MinLength } from 'class-validator';
 import { AuthGuard } from '../auth.guard';

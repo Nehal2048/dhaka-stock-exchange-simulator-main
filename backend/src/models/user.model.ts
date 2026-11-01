@@ -1,3 +1,4 @@
+// Feature 1: User Authentication and Profile Management · Owner: Toha
 import {
   BadRequestException,
   Injectable,
