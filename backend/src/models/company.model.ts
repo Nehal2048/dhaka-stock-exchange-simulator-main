@@ -4,12 +4,32 @@ import { supabase } from '../config';
 
 @Injectable()
 export class CompanyModel {
-  async findAll() {
-    const { data, error } = await supabase()
+  async findCompanies(search?: string, sector?: string) {
+    // Query buildup using central config
+    let query = supabase()
       .from('companies')
-      .select('*')
-      .order('symbol');
-    if (error) throw new InternalServerErrorException(error.message);
+      .select('symbol, name, sector'); 
+
+    // Apply exact match for sector if provided
+    if (sector) {
+      query = query.eq('sector', sector);
+    }
+
+    // Apply case-insensitive search for symbol OR company name
+    if (search) {
+      query = query.or(`symbol.ilike.%${search}%,name.ilike.%${search}%`);
+    }
+
+    // Default sorting alphabetically by symbol
+    query = query.order('symbol', { ascending: true });
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error('Supabase query error:', error.message);
+      throw new InternalServerErrorException('Failed to fetch companies from the database');
+    }
+
     return data;
   }
 }
