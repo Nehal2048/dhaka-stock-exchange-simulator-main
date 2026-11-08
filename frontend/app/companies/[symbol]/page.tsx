@@ -1,23 +1,31 @@
-// Feature 5: Individual Company Details and Stock Analysis
-// Owner: Jubair · Sprint 1 · Page for one company, e.g. /companies/GP
-import { Suspense } from "react";
-import { SiteHeader } from "../../components/site-header";
-import { CompanyDetails } from "./company-details";
+import { getCompanyDetails, getCompanyHistory } from '@/lib/company-details-api';
+import CompanyDetails from './company-details';
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
 
-export default function CompanyPage({
-  params,
-}: PageProps<"/companies/[symbol]">) {
-  return (
-    <div className="flex flex-1 flex-col bg-background">
-      <SiteHeader />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
-        {/* The symbol is only known when the page is requested, so it loads inside Suspense. */}
-        <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-          {params.then(({ symbol }) => (
-            <CompanyDetails symbol={decodeURIComponent(symbol).toUpperCase()} />
-          ))}
-        </Suspense>
+export default async function CompanyPage({ params }: { params: { symbol: string } }) {
+  try {
+    const symbol = params.symbol.toUpperCase();
+    
+    // Fetch both details and default 30-day history in parallel
+    const [details, initialHistory] = await Promise.all([
+      getCompanyDetails(symbol),
+      getCompanyHistory(symbol, 30)
+    ]);
+
+    return (
+      <main className="container mx-auto p-4 space-y-4">
+        <Link href="/" className="text-link hover:underline mb-4 inline-block">
+          &larr; Back to Market Directory
+        </Link>
+        <CompanyDetails 
+          symbol={symbol} 
+          details={details} 
+          initialHistory={initialHistory} 
+        />
       </main>
-    </div>
-  );
+    );
+  } catch (error) {
+    notFound();
+  }
 }
