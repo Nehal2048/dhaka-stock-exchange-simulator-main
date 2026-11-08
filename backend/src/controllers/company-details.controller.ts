@@ -1,26 +1,26 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, Render, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
-import { QuoteModel } from '../models/quote.model';
-
-// Feature 5: Individual Company Details and Stock Analysis
-// Owner: Jubair · Sprint 1
-//
-// Owns the routes /api/companies/:symbol/...
-// GET /api/companies (the list) belongs to Tahmid in companies.controller.ts.
+import { CompanyDetailsService } from '../services/company-details.service';
 
 @Controller('companies/:symbol')
 @UseGuards(AuthGuard)
 export class CompanyDetailsController {
-  constructor(private readonly quoteModel: QuoteModel) {}
+  constructor(private readonly detailsService: CompanyDetailsService) {}
 
   @Get()
-  findOne(@Param('symbol') symbol: string) {
-    return this.quoteModel.findCompanyDetails(symbol);
-  }
-
-  // e.g. GET /api/companies/GP/history?days=365
-  @Get('history')
-  findHistory(@Param('symbol') symbol: string, @Query('days') days = '365') {
-    return this.quoteModel.findHistory(symbol, Number(days));
+  @Render('companies/details')
+  async getCompanyDetails(
+    @Param('symbol') symbol: string, 
+    @Query('days') days: string = '30'
+  ) {
+    const analysis = await this.detailsService.getCompleteStockAnalysis(symbol, Number(days));
+    
+    // Returns a view-model object directly to the Handlebars template
+    return {
+      symbol: symbol.toUpperCase(),
+      details: analysis.details,
+      historyJson: JSON.stringify(analysis.history),
+      selectedDays: days
+    };
   }
 }
