@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { QuotesRepository } from './models/quotes.repository';
+import { QuotesRepository } from '../models/quotes.repository';
 
 @Injectable()
 export class CompanyDetailsService {
