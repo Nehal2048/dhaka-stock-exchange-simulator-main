@@ -25,7 +25,10 @@ export default function SecurityPage() {
     removeAuthenticator,
   } = useAccountSecurity();
   return (
-    <ProfileShell title="Security, without compromise.">
+    <ProfileShell
+      title="Security & MFA"
+      description="Manage your authenticator app, password and email."
+    >
       {(user, reload) => (
         <>
           <p role="status" className="text-success">

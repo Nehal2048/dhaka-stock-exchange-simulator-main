@@ -217,7 +217,8 @@ function WalletContent({
 export function WalletView({ historyOnly = false }: { historyOnly?: boolean }) {
   return (
     <ProfileShell
-      title={historyOnly ? "Cash history" : "Your capital, accounted for."}
+      title={historyOnly ? "Cash history" : "Virtual wallet"}
+      description="Your simulator cash: balances, deposits, withdrawals and history."
     >
       {(user) => (
         <WalletAccessBoundary>

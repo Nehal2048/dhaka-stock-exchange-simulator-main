@@ -91,7 +91,7 @@ export function WalletHistoryChart({
   }
   return (
     <section
-      className="account-card history-chart premium-ledger-chart rounded-2xl border border-border bg-surface p-5 sm:p-7"
+      className="history-chart premium-ledger-chart rounded-xl border border-border bg-surface p-5 sm:p-6"
       aria-label="Wallet cash balance history"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">

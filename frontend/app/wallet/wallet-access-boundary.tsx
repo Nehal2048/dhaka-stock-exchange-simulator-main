@@ -14,7 +14,7 @@ export function WalletAccessBoundary({
   if (security.checking)
     return (
       <section
-        className="account-card rounded-2xl border border-border bg-surface p-6"
+        className="rounded-xl border border-border bg-surface p-6"
         role="status"
       >
         Checking wallet access...
@@ -23,7 +23,7 @@ export function WalletAccessBoundary({
   const needsSetup = security.access?.enrollmentRequired;
   return (
     <section
-      className="account-card wallet-mfa-card rounded-2xl border border-border bg-surface p-6 sm:p-9"
+      className="wallet-mfa-card rounded-xl border border-border bg-surface p-5 sm:p-6"
       aria-label="Wallet security verification"
     >
       <div className="wallet-mfa-emblem" aria-hidden="true">
@@ -82,7 +82,7 @@ export function WalletAccessBoundary({
               </label>
               <select
                 id="wallet-mfa-factor"
-                className="account-input mt-2 w-full rounded-lg border border-border-strong bg-surface px-3 py-3"
+                className="mt-2 w-full rounded-lg border border-border-strong bg-surface px-3 py-3"
                 value={security.factor}
                 onChange={(e) => security.setFactor(e.target.value)}
                 disabled={security.pending}
@@ -108,7 +108,7 @@ export function WalletAccessBoundary({
               maxLength={6}
               minLength={6}
               required
-              className="account-input wallet-mfa-code mt-2 w-full rounded-lg border border-border-strong bg-surface px-4 py-3"
+              className="wallet-mfa-code mt-2 w-full rounded-lg border border-border-strong bg-surface px-4 py-3"
               value={security.code}
               onChange={(e) =>
                 security.setCode(e.target.value.replace(/[^0-9]/g, ""))
@@ -124,7 +124,7 @@ export function WalletAccessBoundary({
           <button
             type="submit"
             disabled={security.pending}
-            className="account-button w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
             {security.pending ? "Verifying..." : "Verify and open wallet"}
           </button>

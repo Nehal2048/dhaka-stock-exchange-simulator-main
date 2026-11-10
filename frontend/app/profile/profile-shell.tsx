@@ -7,76 +7,68 @@ import { type User } from "@/lib/api";
 import { useAccountProfile } from "./use-account-profile";
 import { SiteHeader } from "../components/site-header";
 import "./profile.css";
-import { accountInter, accountEditorial } from "./account-fonts";
 import { OverviewCashHistory } from "../wallet/wallet-history-chart";
-export const card =
-  "account-card rounded-2xl border border-border bg-surface p-5 sm:p-6";
+
+// Same building blocks as the rest of the app (company page, directory, auth forms).
+export const card = "rounded-xl border border-border bg-surface p-5 sm:p-6";
 export const input =
-  "account-input w-full rounded-lg border border-border-strong bg-surface px-3 py-2.5 text-foreground";
+  "w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
 export const button =
-  "account-button rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50";
+  "inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60";
+
 const links = [
   ["/profile", "Overview"],
   ["/wallet", "Virtual wallet"],
   ["/profile/edit", "Edit profile"],
   ["/profile/security", "Security & MFA"],
 ];
+
 export function ProfileShell({
   title,
+  description,
   children,
 }: {
   title: string;
+  description?: string;
   children: (user: User, reload: () => Promise<void>) => ReactNode;
 }) {
   const pathname = usePathname();
   const { user, error, load } = useAccountProfile();
-  const navigation = links.map(([href, label]) => (
-    <Link
-      key={href}
-      href={href}
-      aria-current={
-        (href === "/wallet" ? pathname.startsWith(href) : pathname === href)
-          ? "page"
-          : undefined
-      }
-    >
-      {label}
-    </Link>
-  ));
   return (
-    <div
-      className={`flex min-h-screen flex-col bg-background dse-account ${accountInter.variable} ${accountEditorial.variable}`}
-    >
+    // `dse-account` scopes the layout rules in profile.css (wallet chart, avatar).
+    <div className="dse-account flex flex-1 flex-col bg-background">
       <SiteHeader userName={user?.name} />
-      <aside className="account-sidebar">
-        <Link href="/profile" className="desk-brand">
-          D{" "}
-          <span>
-            DSE DESK<small>THE TRADING SIMULATOR</small>
-          </span>
-        </Link>
-        <p className="sidebar-caption">YOUR WORKSPACE</p>
-        <nav aria-label="Workspace">{navigation}</nav>
-        <div className="sidebar-note">
-          <strong>Built on clarity.</strong>
-          <p>Every balance has a ledger entry. Every decision has a trace.</p>
-        </div>
-        <Link href="/">Back to companies</Link>
-      </aside>
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-7 sm:px-8 sm:py-10">
-        <div className="account-heading">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-link">
-            Your simulator account
-          </p>
-          <h1 className="mt-2 text-4xl font-medium tracking-tight sm:text-5xl">
-            {title}
-          </h1>
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-8 sm:px-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {description && (
+            <p className="mt-1 text-sm text-muted">{description}</p>
+          )}
         </div>
         <nav
           aria-label="Account"
-          className="account-navigation flex flex-wrap gap-1 border-b border-border pb-3 text-sm"
+          className="inline-flex flex-wrap rounded-lg border border-border-strong p-0.5"
         >
-          {navigation}
+          {links.map(([href, label]) => {
+            const current =
+              href === "/wallet"
+                ? pathname.startsWith(href)
+                : pathname === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={current ? "page" : undefined}
+                className={`rounded-md px-3 py-1 text-sm transition ${
+                  current
+                    ? "bg-surface-muted font-medium text-foreground"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                {label}
+              </Link>
+            );
+          })}
         </nav>
         {error ? (
           <div role="alert" className={card}>
@@ -96,7 +88,10 @@ export function ProfileShell({
 }
 export function ProfileOverview() {
   return (
-    <ProfileShell title="Your account, in perspective.">
+    <ProfileShell
+      title="Profile"
+      description="Your account details, cash history and security status."
+    >
       {(user) => {
         const fields = [
           !!user.firstName.trim(),

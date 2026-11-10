@@ -62,9 +62,6 @@ export function ThemeToggle() {
             >
               {option.icon}
             </svg>
-            <span className={styles.label}>
-              {option.value === "light" ? "Light" : "Dark"}
-            </span>
           </button>
         );
       })}

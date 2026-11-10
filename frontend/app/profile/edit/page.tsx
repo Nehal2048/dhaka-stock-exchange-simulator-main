@@ -36,7 +36,10 @@ export default function EditProfilePage() {
     await deleteAvatar(reload);
   }
   return (
-    <ProfileShell title="Edit profile">
+    <ProfileShell
+      title="Edit profile"
+      description="Update your name, phone, location and picture."
+    >
       {(user, reload) => {
         const currentAvatar =
           savedAvatarUrl !== undefined ? savedAvatarUrl : user.avatarUrl;
