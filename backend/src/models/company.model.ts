@@ -8,7 +8,7 @@ export class CompanyModel {
     // Query buildup using central config
     let query = supabase()
       .from('companies')
-      .select('symbol, name, sector'); 
+      .select('*'); // every column the directory table shows (category, EPS, NAV, ...)
 
     // Apply exact match for sector if provided
     if (sector) {
