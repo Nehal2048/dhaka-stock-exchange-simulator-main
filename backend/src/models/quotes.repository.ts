@@ -1,52 +1,135 @@
-import { Injectable } from '@nestjs/common';
+// Feature 5: Individual Company Details and Stock Analysis · Owner: Jubair
+// Reads companies and daily_quotes from Supabase (company_latest_quotes view for the latest session).
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { supabase } from '../config';
 
 export interface CompanyFinancialDetails {
   symbol: string;
-  ltp: number;
-  open: number;
-  close: number;
-  high: number;
-  low: number;
-  volume: number;
-  peRatio: number;
+  name: string;
+  sector: string;
+  category: string;
+  marginable: boolean;
+  listingYear: number | null;
+  // Optional profile columns; null until added to the companies table.
+  isin: string | null;
+  scripCode: string | null;
+  instrument: string | null;
+  headquarters: string | null;
+  // Latest session (null when the company has no prices yet).
+  sessionDate: string | null;
+  ltp: number | null;
+  open: number | null;
+  close: number | null;
+  ycp: number | null;
+  high: number | null;
+  low: number | null;
+  volume: number | null;
+  value: number | null;
+  trades: number | null;
+  change: number | null;
+  changePct: number | null;
+  week52High: number | null;
+  week52Low: number | null;
+  // Fundamentals
   eps: number;
-  marketCap: string;
+  peRatio: number | null;
+  navPerShare: number;
+  faceValue: number;
+  sharesOutstandingMn: number;
+  paidUpCapitalMn: number;
+  marketCapMn: number | null;
+  lastDividendPct: number;
 }
 
 export interface PriceHistory {
   date: string;
-  price: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  trades: number;
 }
 
 @Injectable()
 export class QuotesRepository {
-  // HARDCODED: replace with live DSE market feed.
-  private readonly mockDetails: Record<string, CompanyFinancialDetails> = {
-    'GP': { symbol: 'GP', ltp: 285.50, open: 282.00, close: 283.40, high: 286.00, low: 280.10, volume: 154000, peRatio: 12.4, eps: 23.02, marketCap: '385.4B' },
-    'BATBC': { symbol: 'BATBC', ltp: 518.20, open: 523.60, close: 523.60, high: 525.00, low: 515.00, volume: 85000, peRatio: 15.2, eps: 34.10, marketCap: '279.8B' },
-    'SQUAREPHARMA': { symbol: 'SQUAREPHARMA', ltp: 210.40, open: 209.00, close: 210.00, high: 211.50, low: 208.00, volume: 320000, peRatio: 14.1, eps: 15.20, marketCap: '210.5B' }
-  };
-
   async findBySymbol(symbol: string): Promise<CompanyFinancialDetails | null> {
-    return this.mockDetails[symbol] || null;
+    // The view only lists companies that have prices, so fall back to the company alone.
+    let row = await this.single('company_latest_quotes', symbol);
+    row ??= await this.single('companies', symbol);
+    if (!row) return null;
+
+    const ltp: number | null = row.ltp ?? null;
+    const ycp: number | null = row.ycp ?? null;
+    return {
+      symbol: row.symbol,
+      name: row.name,
+      sector: row.sector,
+      category: row.category,
+      marginable: row.marginable,
+      listingYear: row.listing_year ?? null,
+      isin: row.isin ?? null,
+      scripCode: row.scrip_code ?? null,
+      instrument: row.instrument ?? null,
+      headquarters: row.headquarters ?? null,
+      sessionDate: row.session_date ?? null,
+      ltp,
+      open: row.open ?? null,
+      close: ltp,
+      ycp,
+      high: row.high ?? null,
+      low: row.low ?? null,
+      volume: row.volume ?? null,
+      value: row.value ?? null,
+      trades: row.trades ?? null,
+      change: ltp !== null && ycp ? round(ltp - ycp) : null,
+      changePct: ltp !== null && ycp ? round(((ltp - ycp) / ycp) * 100) : null,
+      week52High: row.week_52_high ?? null,
+      week52Low: row.week_52_low ?? null,
+      eps: row.eps,
+      peRatio: ltp !== null && row.eps > 0 ? round(ltp / row.eps) : null,
+      navPerShare: row.nav_per_share,
+      faceValue: row.face_value,
+      sharesOutstandingMn: row.shares_outstanding_mn,
+      paidUpCapitalMn: round(row.face_value * row.shares_outstanding_mn),
+      marketCapMn: ltp !== null ? round(ltp * row.shares_outstanding_mn) : null,
+      lastDividendPct: row.last_dividend_pct,
+    };
   }
 
-  async getRawHistory(symbol: string, basePrice: number, days: number): Promise<PriceHistory[]> {
-    const history: PriceHistory[] = [];
-    const now = new Date();
-    
-    for (let i = days; i >= 0; i--) {
-      const date = new Date(now);
-      date.setDate(date.getDate() - i);
-      
-      const randomFluctuation = (Math.random() * 4) - 2;
-      const trend = Math.sin(i / 5) * 5;
-      
-      history.push({
-        date: date.toISOString().split('T')[0],
-        price: parseFloat((basePrice + trend + randomFluctuation).toFixed(2))
-      });
-    }
-    return history;
+  // Daily open/high/low/close for the last `days` days, oldest first.
+  async getHistory(symbol: string, days: number): Promise<PriceHistory[]> {
+    const since = new Date();
+    since.setDate(since.getDate() - Math.min(Math.max(days, 1), 3650));
+    const { data, error } = await supabase()
+      .from('daily_quotes')
+      .select('session_date, open, high, low, ltp, volume, trades')
+      .eq('symbol', symbol)
+      .gte('session_date', since.toISOString().slice(0, 10))
+      .order('session_date');
+    if (error) throw new InternalServerErrorException(error.message);
+    return data.map((q) => ({
+      date: q.session_date,
+      open: q.open,
+      high: q.high,
+      low: q.low,
+      close: q.ltp,
+      volume: q.volume,
+      trades: q.trades,
+    }));
   }
+
+  private async single(table: string, symbol: string) {
+    const { data, error } = await supabase()
+      .from(table)
+      .select('*')
+      .eq('symbol', symbol)
+      .maybeSingle();
+    if (error) throw new InternalServerErrorException(error.message);
+    return data;
+  }
+}
+
+function round(value: number) {
+  return Math.round(value * 100) / 100;
 }

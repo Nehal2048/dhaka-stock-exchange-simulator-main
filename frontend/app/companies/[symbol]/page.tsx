@@ -1,31 +1,25 @@
-import { getCompanyDetails, getCompanyHistory } from '@/lib/company-details-api';
-import CompanyDetails from './company-details';
-import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import Link from 'next/link';
+import { SiteHeader } from '../../components/site-header';
+import CompanyDetails from './company-details';
 
-export default async function CompanyPage({ params }: { params: { symbol: string } }) {
-  try {
-    const symbol = params.symbol.toUpperCase();
-    
-    // Fetch both details and default 30-day history in parallel
-    const [details, initialHistory] = await Promise.all([
-      getCompanyDetails(symbol),
-      getCompanyHistory(symbol, 30)
-    ]);
-
-    return (
+// In Next.js 16 `params` is a Promise, and the symbol is only known per request,
+// so it is read inside <Suspense>. The data itself is loaded in the browser
+// (company-details.tsx), because the API needs the login token stored there.
+export default function CompanyPage({ params }: PageProps<'/companies/[symbol]'>) {
+  return (
+    <div className="flex flex-1 flex-col bg-background">
+      <SiteHeader />
       <main className="container mx-auto p-4 space-y-4">
         <Link href="/" className="text-link hover:underline mb-4 inline-block">
           &larr; Back to Market Directory
         </Link>
-        <CompanyDetails 
-          symbol={symbol} 
-          details={details} 
-          initialHistory={initialHistory} 
-        />
+        <Suspense fallback={<p className="text-muted">Loading…</p>}>
+          {params.then(({ symbol }) => (
+            <CompanyDetails symbol={decodeURIComponent(symbol).toUpperCase()} />
+          ))}
+        </Suspense>
       </main>
-    );
-  } catch (error) {
-    notFound();
-  }
+    </div>
+  );
 }

@@ -5,16 +5,16 @@ import { QuotesRepository } from '../models/quotes.repository';
 export class CompanyDetailsService {
   constructor(private readonly quotesRepo: QuotesRepository) {}
 
-  async getCompleteStockAnalysis(symbol: string, days: number) {
+  async getCompanyDetails(symbol: string) {
     const formattedSymbol = symbol.toUpperCase();
-    
     const details = await this.quotesRepo.findBySymbol(formattedSymbol);
     if (!details) {
-      throw new NotFoundException(`Market data for ticker ${formattedSymbol} is unavailable`);
+      throw new NotFoundException(`No company with ticker ${formattedSymbol}`);
     }
+    return details;
+  }
 
-    const history = await this.quotesRepo.getRawHistory(formattedSymbol, details.ltp, days);
-
-    return { details, history };
+  getHistory(symbol: string, days: number) {
+    return this.quotesRepo.getHistory(symbol.toUpperCase(), days);
   }
 }
