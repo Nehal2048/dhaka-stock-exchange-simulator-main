@@ -1,2 +1,8 @@
 FEATURES.md
 SPRINTS.md
+# Private local Sprint 1 evidence and workflow
+/backend/proposals/inspection-results/
+/backend/proposals/profile-wallet-inspection-summary.json
+/backend/proposals/profile-wallet-schema-evidence.json
+/.agents/
+/profile-wallet-handoff.md

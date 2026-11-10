@@ -14,10 +14,13 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest();
-    const token = request.headers.authorization?.replace('Bearer ', '');
-    const user = token ? await this.userModel.findByToken(token) : null;
+    const token = /^Bearer ([^\s]+)$/i.exec(
+      request.headers.authorization ?? '',
+    )?.[1];
+    const user = token ? await this.userModel.resolveIdentity(token) : null;
     if (!user) throw new UnauthorizedException('Please log in');
     request.user = user;
+    request.accessToken = token;
     return true;
   }
 }
