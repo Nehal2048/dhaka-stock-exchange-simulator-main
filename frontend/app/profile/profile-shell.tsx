@@ -8,6 +8,7 @@ import { useAccountProfile } from "./use-account-profile";
 import { SiteHeader } from "../components/site-header";
 import "./profile.css";
 import { OverviewCashHistory } from "../wallet/wallet-history-chart";
+import { TradingHighlights } from "../trades/trading-highlights";
 
 // Same building blocks as the rest of the app (company page, directory, auth forms).
 export const card = "rounded-xl border border-border bg-surface p-5 sm:p-6";
@@ -19,6 +20,7 @@ export const button =
 const links = [
   ["/profile", "Overview"],
   ["/wallet", "Virtual wallet"],
+  ["/trades", "Trades"],
   ["/profile/edit", "Edit profile"],
   ["/profile/security", "Security & MFA"],
 ];
@@ -184,14 +186,7 @@ export function ProfileOverview() {
               </section>
             </div>
             <OverviewCashHistory />
-            <section className={card}>
-              <h2 className="font-semibold">Trading highlights</h2>
-              <p className="mt-3 text-muted">No closed trades yet.</p>
-              <p className="mt-1 text-sm text-muted">
-                Recent and best realized trades will appear after settled trade
-                data is integrated.
-              </p>
-            </section>
+            <TradingHighlights />
           </>
         );
       }}

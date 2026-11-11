@@ -11,6 +11,7 @@ import {
   getCompanyHistory,
 } from '@/lib/company-details-api';
 import { PriceChart, type ChartView, type Metric } from './price-chart';
+import { TradePanel } from '../../components/trade-panel';
 
 const RANGES = [
   { label: '1W', days: 7 },
@@ -133,6 +134,7 @@ export default function CompanyDetails({ symbol }: { symbol: string }) {
         <nav className="mt-5 flex gap-4 border-t border-border pt-3 text-sm print:hidden">
           <a href="#overview" className="text-link hover:underline">Overview</a>
           <a href="#charts" className="text-link hover:underline">Price &amp; Charts</a>
+          <a href="#trade" className="text-link hover:underline">Trade</a>
           <a href="#financials" className="text-link hover:underline">Financials</a>
         </nav>
       </section>
@@ -186,6 +188,11 @@ export default function CompanyDetails({ symbol }: { symbol: string }) {
           {metric !== 'close' && ' Candlesticks are available for Closing Price.'}
         </p>
       </section>
+
+      {/* Buy / sell (Feature 6 · Nehal, app/components/trade-panel.tsx) */}
+      <div id="trade" className="scroll-mt-4 print:hidden">
+        <TradePanel symbol={d.symbol} />
+      </div>
 
       {/* Key statistics */}
       <section id="financials" className="scroll-mt-4 rounded-xl border border-border bg-surface p-5 sm:p-6">

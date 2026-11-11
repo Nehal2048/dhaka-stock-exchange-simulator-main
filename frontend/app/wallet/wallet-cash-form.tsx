@@ -28,8 +28,9 @@ export function WalletCashForm({
     <section className={`${card} space-y-4`} aria-busy={pending}>
       <h2 className="font-semibold">Simulated cash movements</h2>
       <p className="text-sm text-muted">
-        Virtual BDT only. No real money is accepted or paid out. Reset and
-        trading settlement remain unavailable.
+        Virtual BDT only. No real money is accepted or paid out. Buy and
+        sell shares from any company&apos;s page; resetting the wallet is not
+        available.
       </p>
       {message && (
         <p role="status" className="break-words text-success">

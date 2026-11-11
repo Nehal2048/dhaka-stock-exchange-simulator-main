@@ -10,6 +10,7 @@ import { ThemeToggle } from "./theme-toggle";
 // during the sprint. Ask the project manager to add links for later sprints.
 const links = [
   { href: "/", label: "Companies" }, // Feature 3 · Tahmid
+  { href: "/trades", label: "Trades" }, // Feature 6 · Nehal
   { href: "/wallet", label: "Wallet" }, // Feature 2 · Toha
   { href: "/profile", label: "Profile" }, // Feature 1 · Toha
 ];
