@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { IdentityOperations } from './identity.operations';
-import { AuthOperations } from './auth.operations';
-import { MfaOperations } from './mfa.operations';
-import { ProfileOperations } from './profile.operations';
-import { AvatarOperations } from './avatar.operations';
-import { WalletAccessOperations } from './wallet-access.operations';
-import type { User } from './account.types';
-export type { User, AuthenticatedPrincipal } from './account.types';
-import type { ProfileChanges } from './profile-validation';
+import { IdentityOperations } from './user/identity.operations';
+import { AuthOperations } from './user/auth.operations';
+import { MfaOperations } from './user/mfa.operations';
+import { ProfileOperations } from './user/profile.operations';
+import { AvatarOperations } from './user/avatar.operations';
+import { WalletAccessOperations } from './user/wallet-access.operations';
+import type { User } from './user/account.types';
+export type { User, AuthenticatedPrincipal } from './user/account.types';
+import type { ProfileChanges } from './user/profile-validation';
 @Injectable()
 export class UserModel {
   private readonly identityOperations = new IdentityOperations();

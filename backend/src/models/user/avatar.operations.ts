@@ -4,7 +4,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { supabase } from '../config';
+import { supabase } from '../../config';
 
 // The callback resolves the facade session method at call time, retaining its
 // owner/session validation and existing test substitution points.

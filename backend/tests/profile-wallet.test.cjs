@@ -452,7 +452,7 @@ const {
   phoneNumber,
   profileFields,
   combineProfileNames,
-} = require('../dist/models/profile-validation');
+} = require('../dist/models/user/profile-validation');
 const { SignupBody } = require('../dist/controllers/auth.controller');
 
 test('combined profile names accept 100 characters and reject 101 without a write', async () => {

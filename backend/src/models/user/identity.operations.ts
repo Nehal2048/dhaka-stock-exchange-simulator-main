@@ -1,5 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import { supabase } from '../config';
+import { supabase } from '../../config';
 import type { AuthenticatedPrincipal } from './account.types';
 // Principal verification deliberately never loads profile fields or touches Storage.
 export class IdentityOperations {

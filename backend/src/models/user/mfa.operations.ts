@@ -4,7 +4,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { supabase } from '../config';
+import type { supabase } from '../../config';
 import { sessionTokens, type AuthenticatedPrincipal } from './account.types';
 import { mandatoryMfa } from './account-security-policy';
 export class MfaOperations {

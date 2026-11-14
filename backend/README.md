@@ -9,16 +9,32 @@ src/
   main.ts                    starts the server on port 4000, all routes under /api
   app.module.ts              lists the controllers and models
   config.ts                  Supabase connection + FRONTEND_URL
-  auth.guard.ts              blocks routes unless the request has a valid login token
-  models/                    M: talk to Supabase
-    user.model.ts              sign up, log in, password reset, look up the logged-in user
-    company.model.ts           read the companies table
-  controllers/               C: the API routes
+  auth.guard.ts              requires a valid login token
+  wallet-mfa.guard.ts        requires a verified authenticator for wallet/trading (if enrolled)
+  roles.guard.ts             requires the admin role
+  models/                    M: data + business rules, one *.model.ts per model
+    user.model.ts              accounts: sign up, log in, profile, MFA, avatar
+    user/                      parts of the User model (auth, mfa, profile, avatar, validation)
+    wallet.model.ts            virtual cash: balance, deposit, withdraw, history
+    company.model.ts           company information: directory, one company, details page
+    quote.model.ts             price data: one trading day's quote, price history, 52-week range
+    trade.model.ts             buy/sell orders and holdings
+  controllers/               C: the API routes, one per feature
     auth.controller.ts         /api/auth/...
+    profile.controller.ts      /api/profile/...
+    wallet.controller.ts       /api/wallet/...
     companies.controller.ts    /api/companies
+    company-details.controller.ts  /api/companies/:symbol/...
+    trade.controller.ts        /api/trades/...
+proposals/owner-review/      SQL changes for Supabase (numbered up / down / verify files)
+tests/                       node --test tests/<file>.test.cjs (after npm run build)
 ```
 
-The **View** is the Next.js app in `../frontend`.
+Controllers only read the request, call a model and return its result. All database
+access and rules live in the models. There is no separate services layer.
+
+The **View** is the Next.js app in `../frontend`. How the classes in `../docs/UML.mmd`
+map to this code: [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
 
 `src/` is the TypeScript you edit. `dist/` is the JavaScript that `npm run build` generates from it. Don't edit `dist/`.
 

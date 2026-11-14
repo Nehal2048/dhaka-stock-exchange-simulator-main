@@ -10,8 +10,6 @@ import { QuoteModel } from './models/quote.model';
 import { TradeModel } from './models/trade.model';
 import { UserModel } from './models/user.model';
 import { WalletModel } from './models/wallet.model';
-import { CompanyDetailsService } from './services/company-details.service';
-import { QuotesRepository } from './models/quotes.repository';
 // Every Sprint 1 feature is already registered here, so nobody needs to edit this file
 // during the sprint. Ask the project manager before changing it.
 @Module({
@@ -23,6 +21,6 @@ import { QuotesRepository } from './models/quotes.repository';
     CompanyDetailsController, // Feature 5 · Jubair
     TradeController, // Feature 6 · Nehal
   ],
-  providers: [UserModel, CompanyDetailsService,QuotesRepository, WalletModel, CompanyModel, QuoteModel, TradeModel],
+  providers: [UserModel, WalletModel, CompanyModel, QuoteModel, TradeModel],
 })
 export class AppModule {}

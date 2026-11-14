@@ -25,15 +25,15 @@ Paths are repository-relative for portable SRS documentation. New feature files 
 | `backend/src/wallet-mfa.guard.ts` | Wallet authorization infrastructure. Applies the server-owned wallet-access decision to balance, history, deposit and withdrawal endpoints. |
 | `backend/src/roles.guard.ts` | Supporting role/AAL2 helper. Available but not currently applied to controller routes; not claimed as global administrator enforcement. |
 | `backend/src/models/user.model.ts` | Model compatibility facade. Existing public methods remain; operations are composed without shared AppModule changes. `findByToken` remains the explicit full-profile compatibility method. |
-| `backend/src/models/identity.operations.ts` | Model/application identity adapter. Verifies Auth user and JWT subject, reads only `profiles.role`, returns minimal id/role/aal; never accesses Storage. |
-| `backend/src/models/account.types.ts` | Supporting account contracts and pure session-token result mapping. User response fields remain compatible. |
-| `backend/src/models/auth.operations.ts` | Model/application operations for signup/login, sessions, refresh, logout, password recovery/update and email change. Session verification uses a minimal principal callback. |
-| `backend/src/models/mfa.operations.ts` | Model/application MFA operations. Enrollment, challenge, ownership, mandatory-account restrictions, recent-AAL2 removal and post-removal recovery. |
-| `backend/src/models/account-security-policy.ts` | Pure backend policy module. Explicit mandatory-MFA setting interpretation shared by wallet access and authenticator removal. |
-| `backend/src/models/profile.operations.ts` | Model/profile read and update operations. Full profile/Auth metadata and signed-avatar hydration occurs only when explicitly requested; update allowlist and persistence remain owner-scoped. |
-| `backend/src/models/profile-validation.ts` | Authoritative Model validation utilities for editable fields, phone and combined name. |
-| `backend/src/models/avatar.operations.ts` | Model operations for private bucket checks, owned UUID paths, validated images, signing, upload/delete and compensation/cleanupPending. Unchanged by this correction. |
-| `backend/src/models/wallet-access.operations.ts` | Model/application authorization policy. Server-verified JWT/user/factors/assurance plus centralized mandatory-account policy. |
+| `backend/src/models/user/identity.operations.ts` | Model/application identity adapter. Verifies Auth user and JWT subject, reads only `profiles.role`, returns minimal id/role/aal; never accesses Storage. |
+| `backend/src/models/user/account.types.ts` | Supporting account contracts and pure session-token result mapping. User response fields remain compatible. |
+| `backend/src/models/user/auth.operations.ts` | Model/application operations for signup/login, sessions, refresh, logout, password recovery/update and email change. Session verification uses a minimal principal callback. |
+| `backend/src/models/user/mfa.operations.ts` | Model/application MFA operations. Enrollment, challenge, ownership, mandatory-account restrictions, recent-AAL2 removal and post-removal recovery. |
+| `backend/src/models/user/account-security-policy.ts` | Pure backend policy module. Explicit mandatory-MFA setting interpretation shared by wallet access and authenticator removal. |
+| `backend/src/models/user/profile.operations.ts` | Model/profile read and update operations. Full profile/Auth metadata and signed-avatar hydration occurs only when explicitly requested; update allowlist and persistence remain owner-scoped. |
+| `backend/src/models/user/profile-validation.ts` | Authoritative Model validation utilities for editable fields, phone and combined name. |
+| `backend/src/models/user/avatar.operations.ts` | Model operations for private bucket checks, owned UUID paths, validated images, signing, upload/delete and compensation/cleanupPending. Unchanged by this correction. |
+| `backend/src/models/user/wallet-access.operations.ts` | Model/application authorization policy. Server-verified JWT/user/factors/assurance plus centralized mandatory-account policy. |
 | `backend/src/models/wallet.model.ts` | Financial Model/persistence boundary. Exact amounts, scoped reads and five-argument wallet_apply; unchanged financial logic. Trading settlement/reset remain disabled. |
 
 ### Frontend authentication and account

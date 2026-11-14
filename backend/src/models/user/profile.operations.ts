@@ -4,7 +4,7 @@ import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { supabase } from '../config';
+import { supabase } from '../../config';
 import {
   profileFields,
   combineProfileNames,

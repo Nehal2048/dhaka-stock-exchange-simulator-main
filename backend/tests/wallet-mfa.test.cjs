@@ -4,7 +4,7 @@ const { test } = require('node:test'),
 const config = require('../dist/config');
 const {
   WalletAccessOperations,
-} = require('../dist/models/wallet-access.operations');
+} = require('../dist/models/user/wallet-access.operations');
 const owner = '11111111-1111-4111-8111-111111111111',
   factorId = '22222222-2222-4222-8222-222222222222';
 function fixture(options = {}) {

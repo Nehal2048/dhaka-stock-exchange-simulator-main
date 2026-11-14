@@ -4,7 +4,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { FRONTEND_URL, supabase } from '../config';
+import { FRONTEND_URL, supabase } from '../../config';
 import { sessionTokens, type AuthenticatedPrincipal } from './account.types';
 import { displayName, phoneNumber } from './profile-validation';
 export class AuthOperations {

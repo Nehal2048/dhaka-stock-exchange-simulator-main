@@ -2,7 +2,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { supabase } from '../config';
+import { supabase } from '../../config';
 import { mandatoryMfa } from './account-security-policy';
 
 export class WalletAccessOperations {
