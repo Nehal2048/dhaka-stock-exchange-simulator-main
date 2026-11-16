@@ -96,7 +96,7 @@ function TradesContent() {
         {rows.length === 0 ? (
           <p className="text-sm text-muted">
             You don&apos;t own any shares yet.{" "}
-            <Link href="/" className="text-link hover:underline">
+            <Link href="/companies" className="text-link hover:underline">
               Pick a company
             </Link>{" "}
             and use the Trade box on its page.

@@ -20,7 +20,9 @@ export const button =
 const links = [
   ["/profile", "Overview"],
   ["/wallet", "Virtual wallet"],
+  ["/portfolio", "Portfolio"], // Feature 8 · Nehal
   ["/trades", "Trades"],
+  ["/ledger", "Ledger"], // Feature 9 · Toha
   ["/profile/edit", "Edit profile"],
   ["/profile/security", "Security & MFA"],
 ];

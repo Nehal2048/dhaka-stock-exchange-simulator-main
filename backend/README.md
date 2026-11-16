@@ -33,8 +33,8 @@ tests/                       node --test tests/<file>.test.cjs (after npm run bu
 Controllers only read the request, call a model and return its result. All database
 access and rules live in the models. There is no separate services layer.
 
-The **View** is the Next.js app in `../frontend`. How the classes in `../docs/UML.mmd`
-map to this code: [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
+The **View** is the Next.js app in `../frontend`. Model files are named after the classes in
+`../docs/UML.mmd`; [`../SPRINTS.md`](../SPRINTS.md) lists which files implement each feature.
 
 `src/` is the TypeScript you edit. `dist/` is the JavaScript that `npm run build` generates from it. Don't edit `dist/`.
 

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, token, type Company, type User } from "@/lib/api";
-import { SiteHeader } from "./components/site-header";
+import { SiteHeader } from "../components/site-header";
 import { money, tradeApi, type Holding, type Trade } from "@/lib/trade-api";
 
 type State =

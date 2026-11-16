@@ -44,7 +44,7 @@ export function TradingHighlights() {
       ) : trades.length === 0 ? (
         <p className="mt-3 text-sm text-muted">
           No trades yet. Open any company from the{" "}
-          <Link href="/" className="text-link hover:underline">
+          <Link href="/companies" className="text-link hover:underline">
             directory
           </Link>{" "}
           to buy your first shares.

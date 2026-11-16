@@ -61,6 +61,7 @@ classDiagram
         + transactions: int
         + advancing: int
         + declining: int
+        + unchanged: int
         + topGainers(limit: int) DailyQuote[]
         + topLosers(limit: int) DailyQuote[]
     }
@@ -161,6 +162,7 @@ classDiagram
         + title: string
         + body: string
         + publishedOn: date
+        + sourceUrl: string
     }
 
 

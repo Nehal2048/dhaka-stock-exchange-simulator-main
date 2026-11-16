@@ -11,8 +11,8 @@ export default function CompanyPage({ params }: PageProps<'/companies/[symbol]'>
     <div className="flex flex-1 flex-col bg-background">
       <SiteHeader />
       <main className="container mx-auto p-4 space-y-4">
-        <Link href="/" className="text-link hover:underline mb-4 inline-block">
-          &larr; Back to Market Directory
+        <Link href="/companies" className="text-link hover:underline mb-4 inline-block">
+          &larr; Back to companies
         </Link>
         <Suspense fallback={<p className="text-muted">Loading…</p>}>
           {params.then(({ symbol }) => (

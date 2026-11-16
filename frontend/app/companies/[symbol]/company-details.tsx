@@ -12,6 +12,8 @@ import {
 } from '@/lib/company-details-api';
 import { PriceChart, type ChartView, type Metric } from './price-chart';
 import { TradePanel } from '../../components/trade-panel';
+import { WatchlistButton } from '../../components/watchlist-button';
+import { CompanyAnnouncements } from '../../components/company-announcements';
 
 const RANGES = [
   { label: '1W', days: 7 },
@@ -91,6 +93,8 @@ export default function CompanyDetails({ symbol }: { symbol: string }) {
               <h1 className="font-mono text-3xl font-bold tracking-tight">{d.symbol}</h1>
               <Badge>{d.category}</Badge>
               {d.marginable && <Badge muted>Marginable</Badge>}
+              {/* Feature 12 · Jubair (app/components/watchlist-button.tsx) */}
+              <WatchlistButton symbol={d.symbol} />
             </div>
             <p className="text-lg font-medium">{d.name}</p>
             <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
@@ -136,6 +140,7 @@ export default function CompanyDetails({ symbol }: { symbol: string }) {
           <a href="#charts" className="text-link hover:underline">Price &amp; Charts</a>
           <a href="#trade" className="text-link hover:underline">Trade</a>
           <a href="#financials" className="text-link hover:underline">Financials</a>
+          <a href="#announcements" className="text-link hover:underline">Announcements</a>
         </nav>
       </section>
 
@@ -209,6 +214,11 @@ export default function CompanyDetails({ symbol }: { symbol: string }) {
           <Stat label="Price / NAV" value={d.ltp != null && d.navPerShare > 0 ? `${bdt.format(d.ltp / d.navPerShare)}x` : null} />
         </dl>
       </section>
+
+      {/* Feature 14 · Tahmid (app/components/company-announcements.tsx) */}
+      <div id="announcements" className="scroll-mt-4 print:hidden">
+        <CompanyAnnouncements symbol={d.symbol} />
+      </div>
     </div>
   );
 }
