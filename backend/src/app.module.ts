@@ -20,6 +20,7 @@ import { QuoteModel } from './models/quote.model';
 import { TradeModel } from './models/trade.model';
 import { UserModel } from './models/user.model';
 import { WalletModel } from './models/wallet.model';
+import { LedgerModel } from './models/ledger.model';
 import { WatchlistModel } from './models/watchlist.model';
 
 // Every Sprint 1 and Sprint 2 feature is already registered here, so nobody needs to edit
@@ -41,6 +42,7 @@ import { WatchlistModel } from './models/watchlist.model';
     NewsController, // Feature 14 · Tahmid
   ],
   providers: [
+    LedgerModel,
     UserModel,
     WalletModel,
     CompanyModel,

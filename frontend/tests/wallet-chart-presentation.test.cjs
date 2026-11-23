@@ -77,9 +77,9 @@ test("mobile geometry fits every marker and tick without hiding the balance axis
     ],
     400,
   );
-  assert.equal(g.points[0].x, 130);
-  assert.equal(g.points[1].x, 360);
-  assert.ok(g.xTicks.every((t) => t.x >= 130 && t.x <= 360));
+  assert.equal(g.points[0].x, 110);
+  assert.equal(g.points[1].x, 380);
+  assert.ok(g.xTicks.every((t) => t.x >= 110 && t.x <= 380));
   assert.equal(g.xTicks[0].label, "00:00:00");
 });
 
@@ -90,8 +90,60 @@ test("line and area use every exact recorded point without smoothing or syntheti
     row("11", "2026-11-10T00:00:00.000003Z", "100.01"),
   ]);
   assert.equal(g.points.length, 3);
-  assert.equal((g.path.match(/L /g) || []).length, 2);
+  assert.equal((g.path.match(/L /g) || []).length, 4);
   for (const p of g.points) assert.ok(g.path.includes(`${p.x} ${p.y}`));
   assert.ok(g.points[1].y < g.points[0].y);
   assert.ok(g.points[2].y > g.points[1].y);
+});
+
+test("step segments hold the previous recorded balance until the next exact event time", () => {
+  const g = data.ledgerGeometry([
+    row("1", "2026-11-10T00:00:00Z", "100.00"),
+    row("2", "2026-11-11T00:00:00Z", "200.00"),
+  ]);
+  const [a, b] = g.points;
+  assert.equal(g.path, `M ${a.x} ${a.y} L ${b.x} ${a.y} L ${b.x} ${b.y}`);
+  assert.equal(g.points.length, 2);
+  assert.doesNotMatch(g.path, /[CQ]/);
+});
+
+test("full balance ticks remain distinct for a paisa-scale movement near one million", () => {
+  const g = data.ledgerGeometry([
+    row("1", "2026-11-10T00:00:00Z", "1000000.00"),
+    row("2", "2026-11-11T00:00:00Z", "1000000.01"),
+  ]);
+  assert.equal(new Set(g.ticks.map((t) => data.axisCurrency(t.value))).size, 5);
+  assert.equal(g.points[1].row.balanceAfter, "1000000.01");
+});
+
+test("cash movement endpoints diverge from zero using recorded signed amounts", () => {
+  const time = "2026-11-10T00:00:00Z";
+  const g = data.ledgerGeometry(
+    [
+      { ...row("1", time, "110.00"), amount: "10.00" },
+      { ...row("2", time, "90.00"), amount: "-20.00" },
+      { ...row("3", time, "90.00"), amount: null },
+    ],
+    400,
+    true,
+  );
+  assert.ok(g.points[0].y < g.zeroY);
+  assert.ok(g.points[1].y > g.zeroY);
+  assert.equal(g.points[0].x, g.points[1].x);
+  assert.equal(g.points[2].movement, null);
+});
+
+test("narrow multi-day chart uses compact truthful date labels and bounded markers", () => {
+  const g = data.ledgerGeometry(
+    [
+      row("1", "2026-11-10T00:00:00Z", "100.00"),
+      row("2", "2026-11-17T00:00:00Z", "200.00"),
+    ],
+    254,
+  );
+  assert.deepEqual(
+    Array.from(g.xTicks, (t) => t.label),
+    ["11-10", "11-17"],
+  );
+  assert.ok(g.points.every((p) => p.x >= g.plotLeft && p.x <= g.plotRight));
 });

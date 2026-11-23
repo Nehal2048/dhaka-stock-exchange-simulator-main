@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { bdt, type WalletTransaction } from "@/lib/wallet-api";
 import { useLedgerHistory } from "./use-wallet-data";
 import { WalletAccessBoundary } from "./wallet-access-boundary";
@@ -9,6 +15,58 @@ import {
   ledgerGeometry,
   ledgerTimestamp,
 } from "./wallet-chart-presentation";
+import { getThemeChoice, setThemeChoice, subscribeToTheme } from "@/lib/theme";
+import "./wallet-history-chart.css";
+
+function WalletThemeSelector() {
+  const theme = useSyncExternalStore(
+    subscribeToTheme,
+    getThemeChoice,
+    () => "system",
+  );
+  return (
+    <div className="cash-chart-period" role="group" aria-label="Wallet theme">
+      {(["light", "dark", "system"] as const).map((choice) => (
+        <button
+          key={choice}
+          type="button"
+          className="cash-range-button"
+          aria-pressed={theme === choice}
+          onClick={() => setThemeChoice(choice)}
+        >
+          {choice === "light" ? (
+            <>
+              <span aria-hidden="true">☀ </span>Light
+            </>
+          ) : choice === "dark" ? (
+            <>
+              <span aria-hidden="true">☾ </span>Dark
+            </>
+          ) : (
+            "System"
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function eventName(type: string) {
+  switch (type) {
+    case "initial_capital":
+      return "Initial capital";
+    case "deposit":
+      return "Deposit";
+    case "withdrawal":
+      return "Withdrawal";
+    case "buy":
+      return "Trade buy settlement";
+    case "sell":
+      return "Trade sell settlement";
+    default:
+      return type.replaceAll("_", " ");
+  }
+}
 function EventDetails({ row }: { row: WalletTransaction }) {
   return (
     <dl className="ledger-event-details">
@@ -56,16 +114,35 @@ export function WalletHistoryChart({
   const pointRefs = useRef<(SVGGElement | null)[]>([]);
   const fillId = useId().replaceAll(":", "");
   const [plotWidth, setPlotWidth] = useState(800);
+  const plotRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 639px)");
-    const update = () => setPlotWidth(media.matches ? 400 : 800);
+    const plot = plotRef.current;
+    if (!plot) return;
+    const update = () =>
+      setPlotWidth(
+        Math.max(220, Math.floor(plot.getBoundingClientRect().width)),
+      );
     update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  const history = cashHistory(rows, range, now),
-    points = history.points;
-  const geometry = ledgerGeometry(points, plotWidth);
+    const observer = new ResizeObserver(update);
+    observer.observe(plot);
+    return () => observer.disconnect();
+  }, [loaded, rows, range]);
+  const history = cashHistory(rows, range, now);
+  const [view, setView] = useState<"balance" | "movements">("balance");
+  const [includeCapital, setIncludeCapital] = useState(false);
+  const movements = view === "movements";
+  const hasCapital = history.points.some(
+    (row) => row.type === "initial_capital",
+  );
+  const hasOtherEvents = history.points.some(
+    (row) => row.type !== "initial_capital",
+  );
+  const omitCapital =
+    movements && hasCapital && hasOtherEvents && !includeCapital;
+  const points = omitCapital
+    ? history.points.filter((row) => row.type !== "initial_capital")
+    : history.points;
+  const geometry = ledgerGeometry(points, plotWidth, movements);
   const pinnedIndex = points.findIndex((row) => row.id === pinned),
     pinnedRow = points[pinnedIndex];
   function pin(index: number, cycle = false) {
@@ -91,22 +168,39 @@ export function WalletHistoryChart({
   }
   return (
     <section
-      className="history-chart premium-ledger-chart rounded-xl border border-border bg-surface p-5 sm:p-6"
+      className="history-chart premium-ledger-chart"
       aria-label="Wallet cash balance history"
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="cash-chart-header">
         <div>
-          <p className="chart-kicker">TRANSACTION-BASED HISTORY</p>
           <h2 className="chart-title">Capital, through time.</h2>
-          <p className="text-sm text-muted">
-            Historical ledger cash · not investment profit. All timestamps are
-            UTC.
-          </p>
+          <p className="text-sm text-muted">Historical ledger cash</p>
+        </div>
+        <WalletThemeSelector />
+      </div>
+      <div className="cash-toolbar">
+        <div role="group" aria-label="Chart view" className="cash-chart-period">
+          <button
+            type="button"
+            className="cash-range-button"
+            aria-pressed={!movements}
+            onClick={() => setView("balance")}
+          >
+            Balance history
+          </button>
+          <button
+            type="button"
+            className="cash-range-button"
+            aria-pressed={movements}
+            onClick={() => setView("movements")}
+          >
+            Cash movements
+          </button>
         </div>
         <div
           role="group"
           aria-label="History period"
-          className="wallet-period flex gap-1"
+          className="wallet-period cash-chart-period"
         >
           {(["1W", "1M", "1Y"] as const).map((r) => (
             <button
@@ -125,7 +219,7 @@ export function WalletHistoryChart({
                 );
                 setFocused(0);
               }}
-              className={`rounded-lg px-3 py-2 text-sm ${r === range ? "bg-primary text-primary-foreground" : "text-muted"}`}
+              className="cash-range-button"
             >
               {r}
             </button>
@@ -153,161 +247,248 @@ export function WalletHistoryChart({
         </p>
       ) : (
         <>
-          <div className="ledger-chart-summary">
+          <div className="ledger-chart-summary cash-chart-summary">
             <div>
-              <p className="ledger-caption">CLOSING LEDGER CASH</p>
+              <p className="ledger-caption">
+                CLOSING BALANCE <span>· BDT</span>
+              </p>
               <p className="ledger-chart-amount">
-                {bdt(points.at(-1)!.balanceAfter)}
+                {bdt(history.points.at(-1)!.balanceAfter)}
               </p>
             </div>
-            <span className="ledger-scale-badge">
-              {geometry.zoomed
-                ? "Zoomed balance range"
-                : "Adaptive balance range"}
+            <span className="cash-event-count">
+              {points.length} recorded{" "}
+              {points.length === 1 ? "event" : "events"}
             </span>
+            {movements && hasCapital && hasOtherEvents && (
+              <label className="cash-event-count flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={includeCapital}
+                  onChange={(event) => {
+                    setIncludeCapital(event.target.checked);
+                    setFocused(0);
+                  }}
+                />
+                Include initial capital
+              </label>
+            )}
           </div>
-          <p className="mt-5 text-xs text-muted">
-            {geometry.zoomed
-              ? "Balance axis does not start at zero."
-              : "Adaptive balance axis."}{" "}
-            Recorded range: {bdt(geometry.spread)}.
-          </p>
-          <p className="mt-2 text-xs text-muted">
-            Select a point for transaction details. Repeated taps cycle
-            overlapping points.
-          </p>
           <p className="sr-only">
             Arrow keys navigate points; Enter or Space selects; Escape closes
             details. Focus alone does not select a transaction.
           </p>
-          <div
-            className="ledger-plot-scroll"
-            tabIndex={0}
-            role="region"
-            aria-label="Scrollable ledger chart"
-          >
-            <svg
-              viewBox={`0 0 ${plotWidth} 300`}
-              className="ledger-chart interactive-ledger-chart"
-              role="group"
-              aria-label={`${range} historical ledger cash, ${points.length} individual transaction points`}
+          <div className="cash-chart-workspace">
+            <div
+              ref={plotRef}
+              className="ledger-plot-scroll cash-chart-plot"
+              tabIndex={0}
+              role="region"
+              aria-label="Scrollable ledger chart"
             >
-              <defs>
-                <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="0%"
-                    stopColor="var(--success)"
-                    stopOpacity="0.20"
+              <svg
+                viewBox={`0 0 ${plotWidth} 260`}
+                className="ledger-chart interactive-ledger-chart"
+                role="group"
+                aria-label={`${range} ${movements ? "cash movements" : "historical ledger cash"}, ${points.length} individual transaction points`}
+              >
+                <defs>
+                  <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="0%"
+                      stopColor="var(--cash-accent)"
+                      stopOpacity="0.22"
+                    />
+                    <stop
+                      offset="100%"
+                      stopColor="var(--cash-accent)"
+                      stopOpacity="0.01"
+                    />
+                  </linearGradient>
+                </defs>
+                {geometry.ticks.map((tick, index) => (
+                  <g key={index}>
+                    <line
+                      x1={geometry.plotLeft}
+                      x2={geometry.plotRight}
+                      y1={tick.y}
+                      y2={tick.y}
+                      className="chart-grid"
+                    />
+                    <text
+                      x={geometry.plotLeft - 14}
+                      y={tick.y + 4}
+                      textAnchor="end"
+                      aria-label={axisCurrency(tick.value)}
+                    >
+                      {axisCurrency(tick.value).replace("BDT ", "")}
+                    </text>
+                  </g>
+                ))}
+                {!movements && geometry.areaPath && (
+                  <path
+                    d={geometry.areaPath}
+                    fill={`url(#${fillId})`}
+                    className="ledger-area"
+                    aria-hidden="true"
                   />
-                  <stop
-                    offset="100%"
-                    stopColor="var(--success)"
-                    stopOpacity="0.015"
-                  />
-                </linearGradient>
-              </defs>
-              {geometry.ticks.map((tick, index) => (
-                <g key={index}>
-                  <line
-                    x1="130"
-                    x2={plotWidth - 40}
-                    y1={tick.y}
-                    y2={tick.y}
-                    className="chart-grid"
-                  />
-                  <text x="118" y={tick.y + 5} textAnchor="end">
-                    {axisCurrency(tick.value)}
-                  </text>
-                </g>
-              ))}
-              {geometry.areaPath && (
-                <path
-                  d={geometry.areaPath}
-                  fill={`url(#${fillId})`}
-                  className="ledger-area"
-                  aria-hidden="true"
-                />
-              )}
-              {points.length > 1 && (
-                <path d={geometry.path} fill="none" className="chart-line" />
-              )}
-              {geometry.points.map((p) => (
-                <g
-                  key={p.row.id}
-                  ref={(el) => {
-                    pointRefs.current[p.index] = el;
-                  }}
-                  role="button"
-                  tabIndex={
-                    p.index === Math.min(focused, points.length - 1) ? 0 : -1
-                  }
-                  aria-label={`Transaction ${p.index + 1}, ${ledgerTimestamp(p.row.createdAt)}, ledger ${bdt(p.row.balanceAfter)}`}
-                  aria-pressed={pinned === p.row.id}
-                  className="ledger-point"
-                  onFocus={() => {
-                    setFocused(p.index);
-                  }}
-                  onClick={() => pin(p.index, true)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      pin(p.index);
-                    } else if (
-                      [
-                        "ArrowRight",
-                        "ArrowDown",
-                        "ArrowLeft",
-                        "ArrowUp",
-                        "Home",
-                        "End",
-                      ].includes(e.key)
-                    ) {
-                      e.preventDefault();
-                      focusPoint(
-                        e.key === "Home"
-                          ? 0
-                          : e.key === "End"
-                            ? points.length - 1
-                            : p.index +
-                              (["ArrowRight", "ArrowDown"].includes(e.key)
-                                ? 1
-                                : -1),
-                      );
-                    } else if (e.key === "Escape") {
-                      setPinned(null);
+                )}
+                {!movements && points.length > 1 && (
+                  <path d={geometry.path} fill="none" className="chart-line" />
+                )}
+                {pinnedRow && (
+                  <g aria-hidden="true" className="cash-selection-guide">
+                    <line
+                      x1={geometry.points[pinnedIndex].x}
+                      x2={geometry.points[pinnedIndex].x}
+                      y1={geometry.plotTop}
+                      y2={geometry.plotBottom}
+                    />
+                    <circle
+                      cx={geometry.points[pinnedIndex].x}
+                      cy={geometry.points[pinnedIndex].y}
+                      r="11"
+                    />
+                  </g>
+                )}
+                {movements && (
+                  <g aria-hidden="true" className="cash-movement-bars">
+                    <line
+                      x1={geometry.plotLeft}
+                      x2={geometry.plotRight}
+                      y1={geometry.zeroY}
+                      y2={geometry.zeroY}
+                      className="cash-zero-line"
+                    />
+                    {geometry.points.map(
+                      (p) =>
+                        p.movement !== null && (
+                          <rect
+                            key={p.row.id}
+                            x={p.x - 4}
+                            width="8"
+                            rx="2"
+                            y={Math.min(p.y, geometry.zeroY)}
+                            height={Math.abs(p.y - geometry.zeroY)}
+                            className={
+                              p.movement < BigInt(0)
+                                ? "cash-outflow"
+                                : "cash-inflow"
+                            }
+                          />
+                        ),
+                    )}
+                  </g>
+                )}
+                {geometry.points.map((p) => (
+                  <g
+                    key={p.row.id}
+                    ref={(el) => {
+                      pointRefs.current[p.index] = el;
+                    }}
+                    role="button"
+                    tabIndex={
+                      p.index === Math.min(focused, points.length - 1) ? 0 : -1
                     }
-                  }}
-                >
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r="28"
-                    fill="transparent"
-                    className="ledger-point-hit"
-                  />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={pinned === p.row.id ? 7 : 5}
-                    className="chart-dot"
-                    pointerEvents="none"
-                  />
-                </g>
-              ))}
-              {geometry.xTicks.map((tick, i) => (
-                <text key={i} x={tick.x} y="270" textAnchor={tick.anchor}>
-                  {tick.label}
-                </text>
-              ))}
-            </svg>
+                    aria-label={`Transaction ${p.index + 1}, ${ledgerTimestamp(p.row.createdAt)}, ${eventName(p.row.type)}, ${movements ? (p.movement === null ? "amount unavailable" : bdt(p.row.amount)) : bdt(p.row.balanceAfter)}`}
+                    aria-pressed={pinned === p.row.id}
+                    className={`ledger-point ${movements && p.movement !== null && p.movement < BigInt(0) ? "cash-negative-point" : ""}`}
+                    onFocus={() => {
+                      setFocused(p.index);
+                    }}
+                    onClick={() => pin(p.index, true)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        pin(p.index);
+                      } else if (
+                        [
+                          "ArrowRight",
+                          "ArrowDown",
+                          "ArrowLeft",
+                          "ArrowUp",
+                          "Home",
+                          "End",
+                        ].includes(e.key)
+                      ) {
+                        e.preventDefault();
+                        focusPoint(
+                          e.key === "Home"
+                            ? 0
+                            : e.key === "End"
+                              ? points.length - 1
+                              : p.index +
+                                (["ArrowRight", "ArrowDown"].includes(e.key)
+                                  ? 1
+                                  : -1),
+                        );
+                      } else if (e.key === "Escape") {
+                        setPinned(null);
+                      }
+                    }}
+                  >
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r="22"
+                      fill="transparent"
+                      className="ledger-point-hit"
+                    />
+                    {movements && p.movement === null ? (
+                      <text
+                        x={p.x}
+                        y={p.y + 4}
+                        textAnchor="middle"
+                        pointerEvents="none"
+                      >
+                        ×
+                      </text>
+                    ) : (
+                      <circle
+                        cx={p.x}
+                        cy={p.y}
+                        r={pinned === p.row.id ? 5 : 3}
+                        className="chart-dot"
+                        pointerEvents="none"
+                      />
+                    )}
+                  </g>
+                ))}
+                {geometry.xTicks.map((tick, i) => (
+                  <text key={i} x={tick.x} y="247" textAnchor={tick.anchor}>
+                    {tick.label}
+                  </text>
+                ))}
+              </svg>
+            </div>
+            <aside
+              className="cash-chart-activity"
+              aria-label="Recent events in this period"
+            >
+              <h3>Recent events</h3>
+              {points
+                .slice(-3)
+                .reverse()
+                .map((row, index) => (
+                  <button
+                    key={row.id}
+                    type="button"
+                    aria-pressed={row.id === pinned}
+                    onClick={() => pin(points.length - 1 - index)}
+                  >
+                    <span>
+                      {eventName(row.type)}
+                      <small>
+                        {ledgerTimestamp(row.createdAt).slice(0, 16)} UTC
+                      </small>
+                    </span>
+                    <strong>
+                      {typeof row.amount === "string" ? bdt(row.amount) : "—"}
+                    </strong>
+                  </button>
+                ))}
+            </aside>
           </div>
-          <p className="text-sm text-muted">
-            {points.length} recorded events · Closing ledger{" "}
-            {bdt(points.at(-1)!.balanceAfter)}
-            {history.opening
-              ? ` · Opening record ${bdt(history.opening.balanceAfter)}`
-              : " · Opening balance before this period unavailable"}
-          </p>
           {pinnedRow && (
             <section
               aria-label="Selected ledger transaction"
@@ -315,11 +496,18 @@ export function WalletHistoryChart({
               onKeyDown={(e) => {
                 if (e.key === "Escape") setPinned(null);
               }}
-              className="ledger-pinned"
+              className="ledger-pinned cash-chart-details"
             >
-              <h3 className="font-semibold">
-                Transaction {pinnedIndex + 1} of {points.length}
-              </h3>
+              <div className="cash-detail-heading">
+                <div>
+                  <p className="ledger-caption">RECORDED TRANSACTION</p>
+                  <h3>
+                    Transaction {pinnedIndex + 1} of {points.length}{" "}
+                    <span>· {eventName(pinnedRow.type)}</span>
+                  </h3>
+                </div>
+                <strong>{bdt(pinnedRow.balanceAfter)}</strong>
+              </div>
               <EventDetails row={pinnedRow} />
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
@@ -377,11 +565,19 @@ export function WalletHistoryChart({
           </details>
         </>
       )}
-      <p className="mt-4 border-t border-border pt-4 text-xs text-muted">
-        Latest 500 recorded events. Ranges: 7, 30 or 365 days. A minimum BDT 1
-        scale keeps small movements in context; details show exact cents and
-        microseconds. Straight segments and shading connect recorded events,
-        without inventing intermediate transactions or investment returns.
+      <p className="cash-chart-disclosure">
+        BDT · UTC · Latest 500 wallet records.
+        {points.length > 0 &&
+          (movements
+            ? " Bars show signed cash amounts. Events at the same time may overlap." +
+              (omitCapital
+                ? " Initial capital is excluded from this view."
+                : "") +
+              (geometry.points.some((point) => point.movement === null)
+                ? " × marks an unavailable amount."
+                : "")
+            : ` Steps show recorded balances between events.${geometry.zoomed ? " Balance axis starts above zero." : ""}`)}{" "}
+        1W / 1M / 1Y cover 7 / 30 / 365 days.
       </p>
     </section>
   );
