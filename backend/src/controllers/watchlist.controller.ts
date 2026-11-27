@@ -1,45 +1,46 @@
-// Feature 12: Personal Watchlist · Owner: Jubair · Sprint 2
+// Feature 12: Personal Watchlist · Owner: Jubair
 import {
   Controller,
   Delete,
   Get,
-  HttpCode,
   Param,
-  Put,
+  Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
 import { WatchlistModel } from '../models/watchlist.model';
 
+interface AuthRequest {
+  user: { id: string };
+}
+
 @Controller('watchlist')
 @UseGuards(AuthGuard)
 export class WatchlistController {
   constructor(private readonly watchlistModel: WatchlistModel) {}
 
-  // GET /api/watchlist -> saved companies with latest prices
+  // GET /api/watchlist
   @Get()
-  findAll(@Req() req: any) {
+  findAll(@Req() req: AuthRequest) {
     return this.watchlistModel.findByUser(req.user.id);
   }
 
-  // GET /api/watchlist/GP -> { saved: true | false } (star button on a company page)
+  // GET /api/watchlist/:symbol
   @Get(':symbol')
-  async contains(@Req() req: any, @Param('symbol') symbol: string) {
-    return { saved: await this.watchlistModel.contains(req.user.id, symbol) };
+  check(@Req() req: AuthRequest, @Param('symbol') symbol: string) {
+    return this.watchlistModel.isWatched(req.user.id, symbol);
   }
 
-  // PUT /api/watchlist/GP -> add (safe to repeat)
-  @Put(':symbol')
-  @HttpCode(204)
-  add(@Req() req: any, @Param('symbol') symbol: string) {
+  // POST /api/watchlist/:symbol
+  @Post(':symbol')
+  add(@Req() req: AuthRequest, @Param('symbol') symbol: string) {
     return this.watchlistModel.add(req.user.id, symbol);
   }
 
-  // DELETE /api/watchlist/GP -> remove
+  // DELETE /api/watchlist/:symbol
   @Delete(':symbol')
-  @HttpCode(204)
-  remove(@Req() req: any, @Param('symbol') symbol: string) {
+  remove(@Req() req: AuthRequest, @Param('symbol') symbol: string) {
     return this.watchlistModel.remove(req.user.id, symbol);
   }
 }
