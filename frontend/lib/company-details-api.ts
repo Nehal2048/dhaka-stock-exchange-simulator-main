@@ -1,49 +1,62 @@
-// lib/company-details-api.ts
+// lib/company-details-api.ts · Feature 5 (Jubair)
+// Backend: backend/src/controllers/company-details.controller.ts
+import { request } from './api';
 
+// Fields that can be missing are null (no price data yet, or profile info not filled in).
 export interface CompanyFinancials {
   symbol: string;
   name: string;
   sector: string;
-  ltp: number;
-  open: number;
-  close: number;
-  high: number;
-  low: number;
-  volume: number;
-  peRatio: number;
+  category: string;
+  marginable: boolean;
+  listingYear: number | null;
+  isin: string | null;
+  scripCode: string | null;
+  instrument: string | null;
+  headquarters: string | null;
+  sessionDate: string | null;
+  ltp: number | null;
+  open: number | null;
+  close: number | null;
+  ycp: number | null;
+  high: number | null;
+  low: number | null;
+  volume: number | null;
+  value: number | null;
+  trades: number | null;
+  change: number | null;
+  changePct: number | null;
+  week52High: number | null;
+  week52Low: number | null;
   eps: number;
-  marketCap: string;
+  peRatio: number | null;
+  navPerShare: number;
+  faceValue: number;
+  sharesOutstandingMn: number;
+  paidUpCapitalMn: number;
+  marketCapMn: number | null;
+  lastDividendPct: number;
 }
 
+// One trading day.
 export interface PriceHistory {
   date: string;
-  price: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  trades: number;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
-
-export async function getCompanyDetails(symbol: string): Promise<CompanyFinancials> {
-  const res = await fetch(`${API_BASE}/companies/${symbol}`, {
-    cache: 'no-store', // Always fetch fresh market data
-  });
-  
-  if (!res.ok) {
-    throw new Error(`Failed to fetch details for ${symbol}`);
-  }
-  
-  const data = await res.json();
-  // Depending on how your backend nests the response, adjust this:
-  return data.details || data; 
+// `request` adds the login token, which only exists in the browser,
+// so call these from client components.
+export function getCompanyDetails(symbol: string): Promise<CompanyFinancials> {
+  return request<CompanyFinancials>(`/companies/${encodeURIComponent(symbol)}`);
 }
 
-export async function getCompanyHistory(symbol: string, days: number = 30): Promise<PriceHistory[]> {
-  const res = await fetch(`${API_BASE}/companies/${symbol}/history?days=${days}`, {
-    cache: 'no-store',
-  });
-  
-  if (!res.ok) {
-    throw new Error(`Failed to fetch history for ${symbol}`);
-  }
-  
-  return res.json();
+export function getCompanyHistory(symbol: string, days: number = 365): Promise<PriceHistory[]> {
+  return request<PriceHistory[]>(
+    `/companies/${encodeURIComponent(symbol)}/history?days=${days}`,
+  );
 }

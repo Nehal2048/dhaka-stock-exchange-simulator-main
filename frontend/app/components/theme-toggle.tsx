@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import styles from "./theme-toggle.module.css";
 import {
   getThemeChoice,
   setThemeChoice,
@@ -35,11 +36,7 @@ export function ThemeToggle() {
   );
 
   return (
-    <div
-      role="radiogroup"
-      aria-label="Theme"
-      className="inline-flex rounded-lg border border-border-strong bg-surface p-0.5"
-    >
+    <div role="radiogroup" aria-label="Theme" className={styles.toggle}>
       {options.map((option) => {
         const active = choice === option.value;
         return (
@@ -51,11 +48,7 @@ export function ThemeToggle() {
             aria-label={option.label}
             title={option.label}
             onClick={() => setThemeChoice(option.value)}
-            className={`rounded-md p-1.5 transition ${
-              active
-                ? "bg-surface-muted text-foreground"
-                : "text-muted hover:text-foreground"
-            }`}
+            className={`${styles.option} ${active ? styles.active : ""}`}
           >
             <svg
               viewBox="0 0 24 24"

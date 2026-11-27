@@ -1,26 +1,30 @@
-import { Controller, Get, Param, Query, Render, UseGuards } from '@nestjs/common';
+// Feature 5: Individual Company Details and Stock Analysis · Owner: Jubair
+// Returns JSON for the Next.js page (frontend/app/companies/[symbol]).
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
-import { CompanyDetailsService } from '../services/company-details.service';
+import { CompanyModel } from '../models/company.model';
+import { QuoteModel } from '../models/quote.model';
 
 @Controller('companies/:symbol')
 @UseGuards(AuthGuard)
 export class CompanyDetailsController {
-  constructor(private readonly detailsService: CompanyDetailsService) {}
+  constructor(
+    private readonly companyModel: CompanyModel,
+    private readonly quoteModel: QuoteModel,
+  ) {}
 
+  // GET /api/companies/GP -> company information + latest prices and ratios
   @Get()
-  @Render('companies/details')
-  async getCompanyDetails(
-    @Param('symbol') symbol: string, 
-    @Query('days') days: string = '30'
+  getCompanyDetails(@Param('symbol') symbol: string) {
+    return this.companyModel.findCompanyDetails(symbol);
+  }
+
+  // GET /api/companies/GP/history?days=365 (daily open/high/low/close, volume, trades)
+  @Get('history')
+  getHistory(
+    @Param('symbol') symbol: string,
+    @Query('days') days: string = '365',
   ) {
-    const analysis = await this.detailsService.getCompleteStockAnalysis(symbol, Number(days));
-    
-    // Returns a view-model object directly to the Handlebars template
-    return {
-      symbol: symbol.toUpperCase(),
-      details: analysis.details,
-      historyJson: JSON.stringify(analysis.history),
-      selectedDays: days
-    };
+    return this.quoteModel.findHistory(symbol, Number(days) || 365);
   }
 }

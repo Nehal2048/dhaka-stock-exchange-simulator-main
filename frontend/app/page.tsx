@@ -1,5 +1,5 @@
-import { MarketDashboard } from "./market-dashboard";
+import { Dashboard } from "./dashboard";
 
 export default function Home() {
-  return <MarketDashboard />;
+  return <Dashboard />;
 }

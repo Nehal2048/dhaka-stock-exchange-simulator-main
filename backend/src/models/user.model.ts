@@ -1,87 +1,129 @@
-// Feature 1: User Authentication and Profile Management · Owner: Toha
-import {
-  BadRequestException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { FRONTEND_URL, supabase } from '../config';
-
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  phone: string | null;
-}
-
-// Emails and passwords are stored by Supabase Auth.
-// Name and phone are stored in the `profiles` table (filled in by a database trigger on signup).
+import { Injectable } from '@nestjs/common';
+import { IdentityOperations } from './user/identity.operations';
+import { AuthOperations } from './user/auth.operations';
+import { MfaOperations } from './user/mfa.operations';
+import { ProfileOperations } from './user/profile.operations';
+import { AvatarOperations } from './user/avatar.operations';
+import { WalletAccessOperations } from './user/wallet-access.operations';
+import type { User } from './user/account.types';
+export type { User, AuthenticatedPrincipal } from './user/account.types';
+import type { ProfileChanges } from './user/profile-validation';
 @Injectable()
 export class UserModel {
-  // Returns null instead of a token if the user must confirm their email first.
-  async signUp(name: string, email: string, phone: string, password: string) {
-    const { data, error } = await supabase().auth.signUp({
-      email,
-      password,
-      options: {
-        data: { name, phone },
-        emailRedirectTo: `${FRONTEND_URL}/login`,
-      },
-    });
-    if (error) throw new BadRequestException(error.message);
-    if (data.user?.identities?.length === 0) {
-      throw new BadRequestException(
-        'An account with this email already exists',
-      );
-    }
-    return { accessToken: data.session?.access_token ?? null };
+  private readonly identityOperations = new IdentityOperations();
+  private readonly authOperations: AuthOperations = new AuthOperations(
+    (token) => this.resolveIdentity(token),
+    (a, r) => this.session(a, r),
+  );
+  private readonly mfaOperations: MfaOperations = new MfaOperations(
+    (token) => this.resolveIdentity(token),
+    (a, r) => this.session(a, r),
+  );
+  private readonly profileOperations = new ProfileOperations();
+  private readonly avatarOperations = new AvatarOperations((a, r) =>
+    this.session(a, r),
+  );
+  private readonly walletAccessOperations = new WalletAccessOperations();
+  resolveIdentity(accessToken: string) {
+    return this.identityOperations.resolve(accessToken);
   }
-
-  async logIn(email: string, password: string) {
-    const { data, error } = await supabase().auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (error) throw new UnauthorizedException(error.message);
-    return { accessToken: data.session.access_token };
-  }
-
-  // Supabase emails a link to /reset-password with a one-time access token.
-  async sendPasswordReset(email: string) {
-    const { error } = await supabase().auth.resetPasswordForEmail(email, {
-      redirectTo: `${FRONTEND_URL}/reset-password`,
-    });
-    if (error) throw new BadRequestException(error.message);
-  }
-
-  async resetPassword(accessToken: string, newPassword: string) {
-    const user = await this.findByToken(accessToken);
-    if (!user) {
-      throw new UnauthorizedException(
-        'This reset link is invalid or has expired',
-      );
-    }
-    const { error } = await supabase().auth.admin.updateUserById(user.id, {
-      password: newPassword,
-    });
-    if (error) throw new BadRequestException(error.message);
-  }
-
-  // Checks the token with Supabase and returns the logged-in user, or null.
   async findByToken(accessToken: string): Promise<User | null> {
-    const { data } = await supabase().auth.getUser(accessToken);
-    if (!data.user) return null;
+    return this.profileOperations.readProfile(
+      accessToken,
+      this.avatarOperations,
+    );
+  }
+  async signUp(name: string, email: string, phone: string, password: string) {
+    return this.authOperations.signUp(name, email, phone, password);
+  }
+  async logIn(email: string, password: string) {
+    return this.authOperations.logIn(email, password);
+  }
+  async sendPasswordReset(email: string) {
+    return this.authOperations.sendPasswordReset(email);
+  }
+  async session(accessToken: string, refreshToken: string) {
+    return this.authOperations.session(accessToken, refreshToken);
+  }
+  async refresh(refreshToken: string) {
+    return this.authOperations.refresh(refreshToken);
+  }
+  async logout(accessToken: string) {
+    return this.authOperations.logout(accessToken);
+  }
+  async resetPassword(
+    accessToken: string,
+    password: string,
+    refreshToken: string,
+  ) {
+    return this.authOperations.resetPassword(
+      accessToken,
+      password,
+      refreshToken,
+    );
+  }
+  async changeEmail(accessToken: string, refreshToken: string, email: string) {
+    return this.authOperations.changeEmail(accessToken, refreshToken, email);
+  }
+  async removeAuthenticator(
+    accessToken: string,
+    refreshToken: string,
+    factorId?: string,
+  ) {
+    return this.mfaOperations.removeAuthenticator(
+      accessToken,
+      refreshToken,
+      factorId,
+    );
+  }
+  async security(
+    accessToken: string,
+    refreshToken: string,
+    action: string,
+    factorId?: string,
+    code?: string,
+  ) {
+    return this.mfaOperations.security(
+      accessToken,
+      refreshToken,
+      action,
+      factorId,
+      code,
+    );
+  }
 
-    const { data: profile } = await supabase()
-      .from('profiles')
-      .select('name, phone')
-      .eq('id', data.user.id)
-      .maybeSingle();
+  walletAccess(accessToken: string, owner: Pick<User, 'id' | 'role'>) {
+    return this.walletAccessOperations.inspect(accessToken, owner);
+  }
 
-    return {
-      id: data.user.id,
-      email: data.user.email ?? '',
-      name: profile?.name ?? '',
-      phone: profile?.phone ?? null,
-    };
+  // Owner access only until a server-owned trading-profile visibility authority
+  // exists. Never infer public access from role, metadata or a client flag.
+  async avatarForViewer(viewerId: string, profileId: string) {
+    return this.avatarOperations.avatarForViewer(viewerId, profileId);
+  }
+
+  async updateProfile(userId: string, changes: ProfileChanges) {
+    return this.profileOperations.updateProfile(userId, changes);
+  }
+
+  validAvatarPath(userId: string, path: string) {
+    return this.avatarOperations.validAvatarPath(userId, path);
+  }
+
+  private async avatarBucketIsPrivate(): Promise<boolean> {
+    return this.avatarOperations.avatarBucketIsPrivate();
+  }
+
+  async avatar(
+    accessToken: string,
+    refreshToken: string,
+    image: string,
+    mime: string,
+  ) {
+    return this.avatarOperations.avatar(accessToken, refreshToken, image, mime);
+  }
+
+  async deleteAvatar(accessToken: string, refreshToken: string) {
+    return this.avatarOperations.deleteAvatar(accessToken, refreshToken);
   }
 }

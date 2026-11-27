@@ -4,17 +4,19 @@ import type { ReactNode } from "react";
 export function ComingSoon({
   feature,
   owner,
+  sprint = 1,
   children,
 }: {
   feature: string;
   owner: string;
+  sprint?: number;
   children?: ReactNode;
 }) {
   return (
     <div className="rounded-xl border border-dashed border-border-strong p-8 text-center">
       <p className="font-medium">{feature}</p>
       <p className="mt-1 text-sm text-muted">
-        Coming in Sprint 1 · {owner}
+        Coming in Sprint {sprint} · {owner}
       </p>
       {children}
     </div>

@@ -1,12 +1,27 @@
+import { UnauthorizedException } from '@nestjs/common';
 // Feature 1: User Authentication and Profile Management · Owner: Toha
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
-import { IsEmail, IsNotEmpty, Matches, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  Matches,
+  MinLength,
+  MaxLength,
+} from 'class-validator';
+import { Transform } from 'class-transformer';
 import { AuthGuard } from '../auth.guard';
 import { UserModel } from '../models/user.model';
 
 // Request bodies. ValidationPipe (in main.ts) rejects requests that break these rules.
-class SignupBody {
-  @IsNotEmpty() name: string;
+export class SignupBody {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  name: string;
   @IsEmail() email: string;
   @Matches(/^(\+?88)?01[3-9]\d{8}$/, {
     message: 'Enter a valid Bangladeshi mobile number, e.g. 01712345678',
@@ -17,7 +32,7 @@ class SignupBody {
 
 class LoginBody {
   @IsEmail() email: string;
-  @IsNotEmpty() password: string;
+  @IsString() @IsNotEmpty() password: string;
 }
 
 class ForgotPasswordBody {
@@ -25,8 +40,13 @@ class ForgotPasswordBody {
 }
 
 class ResetPasswordBody {
-  @IsNotEmpty() accessToken: string;
+  @IsString() @IsNotEmpty() accessToken: string;
   @MinLength(8) password: string;
+  @IsString() @IsNotEmpty() refreshToken: string;
+}
+
+class RefreshBody {
+  @IsString() @IsNotEmpty() refreshToken: string;
 }
 
 @Controller('auth')
@@ -58,13 +78,34 @@ export class AuthController {
 
   @Post('reset-password')
   async resetPassword(@Body() body: ResetPasswordBody) {
-    await this.userModel.resetPassword(body.accessToken, body.password);
+    await this.userModel.resetPassword(
+      body.accessToken,
+      body.password,
+      body.refreshToken,
+    );
     return { message: 'Password updated. You can now log in.' };
   }
 
   @Get('me')
   @UseGuards(AuthGuard)
-  me(@Req() request: any) {
-    return request.user;
+  async me(@Req() request: any) {
+    const user = await this.userModel.findByToken(request.accessToken);
+    if (!user) throw new UnauthorizedException('Please log in');
+    return user;
+  }
+
+  @Post('refresh')
+  refresh(@Body() body: RefreshBody) {
+    return this.userModel.refresh(body.refreshToken);
+  }
+
+  @Post('logout')
+  @UseGuards(AuthGuard)
+  async logout(@Req() request: any) {
+    await this.userModel.logout(request.accessToken);
+    return {
+      message:
+        'Session revoked. Existing access tokens expire at their configured expiry.',
+    };
   }
 }

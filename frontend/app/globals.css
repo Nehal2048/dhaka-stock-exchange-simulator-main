@@ -20,47 +20,84 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --background: #fafafa;
-  --surface: #ffffff;
-  --surface-muted: #f4f4f5;
-  --foreground: #18181b;
-  --muted: #71717a;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --primary: #047857;
-  --primary-hover: #065f46;
-  --primary-foreground: #ffffff;
-  --link: #047857;
-  --danger: #dc2626;
-  --danger-bg: #fef2f2;
-  --danger-border: #fecaca;
-  --success: #065f46;
-  --success-bg: #ecfdf5;
-  --success-border: #a7f3d0;
+  /* Exact approved palette primitives. */
+  --background: #f4f0e7;
+  --surface: color-mix(in srgb, #f4f0e7 45%, white);
+  --gold: #b69a64;
+  --primary: #255b45;
+  --dark-text: #1c2923;
+  --light-text: #f4f0e7;
+  --profit: #21805c;
+  --loss: #bc5757;
+  --secondary: #b69a64;
+  --secondary-foreground: #1c2923;
+  --surface-muted: color-mix(in srgb, var(--surface) 94%, var(--primary));
+  /* Heritage Noir: an ivory workspace, forest reserved for accent shells. */
+  --foreground: var(--dark-text);
+  --muted: color-mix(in srgb, var(--dark-text) 72%, var(--background));
+  --border: color-mix(in srgb, var(--gold) 30%, var(--background));
+  --border-strong: color-mix(in srgb, var(--primary) 60%, var(--background));
+  --primary-hover: color-mix(in srgb, var(--primary) 85%, var(--dark-text));
+  --primary-foreground: var(--light-text);
+  --link: var(--primary);
+  --focus: var(--primary);
+  --danger: color-mix(in srgb, var(--loss) 80%, var(--dark-text));
+  --danger-bg: var(--surface);
+  --danger-border: var(--loss);
+  --success: color-mix(in srgb, var(--profit) 85%, var(--dark-text));
+  --success-bg: var(--surface);
+  --success-border: var(--profit);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #09090b;
-  --surface: #18181b;
-  --surface-muted: #27272a;
-  --foreground: #fafafa;
-  --muted: #a1a1aa;
-  --border: #27272a;
-  --border-strong: #3f3f46;
-  --primary: #34d399;
-  --primary-hover: #6ee7b7;
-  --primary-foreground: #022c22;
-  --link: #34d399;
-  --danger: #f87171;
-  --danger-bg: #2a1215;
-  --danger-border: #7f1d1d;
-  --success: #6ee7b7;
-  --success-bg: #052e1f;
-  --success-border: #065f46;
+  --background: #0d1512;
+  --surface: #1b2a23;
+  --surface-muted: #24382d;
+  --border: #34473b;
+  --border-strong: color-mix(in srgb, #34473b 60%, #aab8ad);
+  --foreground: #f4f0e7;
+  --muted: #aab8ad;
+  --primary: #c8aa71;
+  --primary-foreground: #172119;
+  --secondary: #255b45;
+  --secondary-foreground: #ffffff;
+  --profit: #74d0a1;
+  --loss: #e28a84;
+  --gold: #c8aa71;
+  --dark-text: #172119;
+  --light-text: #f4f0e7;
+  --primary-hover: color-mix(in srgb, var(--primary) 85%, var(--foreground));
+  --link: var(--primary);
+  --focus: var(--primary);
+  --danger: var(--loss);
+  --danger-bg: var(--surface);
+  --danger-border: var(--loss);
+  --success: var(--profit);
+  --success-bg: var(--surface);
+  --success-border: var(--profit);
+}
+
+@layer base {
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
 
 @theme inline {
+  --color-gold: var(--gold);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-profit: var(--profit);
+  --color-loss: var(--loss);
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
@@ -86,4 +123,10 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, a, input, select, details) {
+    transition: none !important;
+  }
 }

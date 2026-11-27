@@ -1,0 +1,115 @@
+classDiagram
+    class AuthController {
+        +signup()
+        +login()
+        +me()
+        +logout()
+        +refresh()
+        +resetPassword()
+    }
+    class ProfileController {
+        +get()
+        +updateProfile()
+        +security()
+        +avatar()
+        +deleteAvatar()
+        +avatarForViewer()
+    }
+    class WalletController {
+        +access()
+        +getWallet()
+        +getCashHistory()
+        +deposit()
+        +withdraw()
+    }
+    class AuthGuard {
+        +canActivate()
+    }
+    class WalletMfaGuard {
+        +canActivate()
+    }
+    class RolesGuard {
+        <<AvailableHelper>>
+        +canActivate()
+    }
+    class UserModel {
+        <<CompatibilityFacade>>
+        +resolveIdentity()
+        +findByToken()
+        +session()
+        +security()
+        +removeAuthenticator()
+        +walletAccess()
+    }
+    class IdentityOperations {
+        +resolve()
+    }
+    class AuthOperations {
+        +signUp()
+        +logIn()
+        +session()
+        +refresh()
+        +logout()
+        +resetPassword()
+        +changeEmail()
+    }
+    class MfaOperations {
+        +security()
+        +removeAuthenticator()
+    }
+    class ProfileOperations {
+        +readProfile()
+        +updateProfile()
+    }
+    class AvatarOperations {
+        +avatar()
+        +deleteAvatar()
+        +avatarForViewer()
+    }
+    class WalletAccessOperations {
+        +inspect()
+    }
+    class AccountSecurityPolicy {
+        <<PureFunctionModule>>
+        +parseMfaRequirement()
+        +mandatoryMfa()
+    }
+    class WalletModel {
+        +getWallet()
+        +getCashHistory()
+        +deposit()
+        +withdraw()
+        -applyCash()
+    }
+    class SupabaseClient {
+        <<ExternalSDK>>
+        auth
+        storage
+        +from()
+        +rpc()
+    }
+    AuthController --> UserModel
+    AuthController ..> AuthGuard : selected authenticated routes
+    ProfileController ..> AuthGuard
+    ProfileController --> UserModel
+    WalletController --> UserModel : access metadata
+    WalletController --> WalletModel : financial operations
+    AuthGuard --> UserModel : resolveIdentity only
+    WalletMfaGuard --> UserModel : walletAccess
+    WalletController ..> AuthGuard
+    WalletController ..> WalletMfaGuard
+    UserModel *-- IdentityOperations
+    UserModel *-- AuthOperations : identity/session callbacks
+    UserModel *-- MfaOperations : identity/session callbacks
+    UserModel *-- ProfileOperations
+    UserModel *-- AvatarOperations : session callback
+    UserModel *-- WalletAccessOperations
+    MfaOperations --> AccountSecurityPolicy
+    WalletAccessOperations --> AccountSecurityPolicy
+    IdentityOperations --> SupabaseClient
+    MfaOperations --> SupabaseClient : authenticated session callback
+    AuthOperations --> SupabaseClient
+    ProfileOperations --> SupabaseClient
+    AvatarOperations --> SupabaseClient
+    WalletAccessOperations --> SupabaseClient
+    WalletModel --> SupabaseClient

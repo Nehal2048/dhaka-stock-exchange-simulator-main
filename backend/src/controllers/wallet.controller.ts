@@ -1,33 +1,66 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  UseGuards,
+  Header,
+} from '@nestjs/common';
+import { IsString, Matches, MaxLength } from 'class-validator';
 import { AuthGuard } from '../auth.guard';
 import { WalletModel } from '../models/wallet.model';
-
-// Feature 2: Virtual Wallet and Account Management
-// Owner: Toha · Sprint 1
-
+import { UserModel } from '../models/user.model';
+import { WalletMfaGuard } from '../wallet-mfa.guard';
+export class WalletAmountBody {
+  @IsString() @Matches(/^(?=.*[1-9])\d{1,12}(\.\d{1,2})?$/) amount: string;
+  @IsString()
+  @MaxLength(128)
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/)
+  idempotencyKey: string;
+}
 @Controller('wallet')
 @UseGuards(AuthGuard)
 export class WalletController {
-  constructor(private readonly walletModel: WalletModel) {}
-
+  constructor(
+    private readonly walletModel: WalletModel,
+    private readonly userModel: UserModel,
+  ) {}
+  @Get('access')
+  @Header('Cache-Control', 'private, no-store')
+  access(@Req() req: any) {
+    return this.userModel.walletAccess(req.accessToken, req.user);
+  }
   @Get()
-  getWallet(@Req() request: any) {
-    return this.walletModel.getWallet(request.user.id);
+  @UseGuards(WalletMfaGuard)
+  @Header('Cache-Control', 'private, no-store')
+  getWallet(@Req() req: any) {
+    return this.walletModel.getWallet(req.user.id);
   }
-
   @Get('history')
-  getCashHistory(@Req() request: any) {
-    return this.walletModel.getCashHistory(request.user.id);
+  @UseGuards(WalletMfaGuard)
+  @Header('Cache-Control', 'private, no-store')
+  getCashHistory(@Req() req: any) {
+    return this.walletModel.getCashHistory(req.user.id);
   }
-
-  // TODO: add a body class with validation (see auth.controller.ts), e.g. @IsPositive() amount
   @Post('deposit')
-  deposit(@Req() request: any, @Body() body: { amount: number }) {
-    return this.walletModel.deposit(request.user.id, body.amount);
+  @UseGuards(WalletMfaGuard)
+  @Header('Cache-Control', 'private, no-store')
+  deposit(@Req() req: any, @Body() body: WalletAmountBody) {
+    return this.walletModel.deposit(
+      req.user.id,
+      body.amount,
+      body.idempotencyKey,
+    );
   }
-
   @Post('withdraw')
-  withdraw(@Req() request: any, @Body() body: { amount: number }) {
-    return this.walletModel.withdraw(request.user.id, body.amount);
+  @UseGuards(WalletMfaGuard)
+  @Header('Cache-Control', 'private, no-store')
+  withdraw(@Req() req: any, @Body() body: WalletAmountBody) {
+    return this.walletModel.withdraw(
+      req.user.id,
+      body.amount,
+      body.idempotencyKey,
+    );
   }
 }

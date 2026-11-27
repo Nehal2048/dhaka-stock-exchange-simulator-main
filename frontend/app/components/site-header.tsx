@@ -6,10 +6,14 @@ import { api } from "@/lib/api";
 import { Logo } from "./auth-card";
 import { ThemeToggle } from "./theme-toggle";
 
-// Shared top bar. All Sprint 1 links are already here so nobody needs to edit this file
-// during the sprint. Ask the project manager to add links for later sprints.
+// Shared top bar. All Sprint 1 and Sprint 2 links are already here so nobody needs to edit
+// this file during the sprint. Ask the project manager to add links for later sprints.
 const links = [
-  { href: "/", label: "Companies" }, // Feature 3 · Tahmid
+  { href: "/", label: "Dashboard" }, // Features 4, 8, 12 (see app/dashboard.tsx)
+  { href: "/companies", label: "Companies" }, // Feature 3 · Tahmid
+  { href: "/watchlist", label: "Watchlist" }, // Feature 12 · Jubair
+  { href: "/news", label: "News" }, // Feature 14 · Tahmid
+  { href: "/portfolio", label: "Portfolio" }, // Feature 8 · Nehal (Trades & Ledger are in its tabs)
   { href: "/wallet", label: "Wallet" }, // Feature 2 · Toha
   { href: "/profile", label: "Profile" }, // Feature 1 · Toha
 ];

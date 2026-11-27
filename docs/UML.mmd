@@ -1,0 +1,226 @@
+classDiagram
+    direction LR
+
+    
+
+
+
+    class User {
+        -id: uuid
+        -email: string
+        +name: string
+        -phone: string
+        +role: string = 'user'
+        -suspended: boolean = false
+        +createdAt: datetime
+        +signUp(name: string, email: string, phone: string, password: string) : string
+        +logIn(email: string, password: string) : string
+        +resetPassword(token: string, newPassword: string) : void
+        +updateProfile(name: string, phone: string) : User
+    }
+
+    class Wallet {
+        # ledgerBalance: decimal = 100000
+        # availableBalance: decimal = 100000
+        # purchasePower()  decimal
+        # deposit(amount: decimal)  Wallet
+        # withdraw(amount: decimal)  Wallet
+        # getCashHistory()  WalletTransaction[]
+    }
+
+
+    class WalletTransaction {
+        - id: int
+        - type: string
+        - amount: decimal
+        - balanceAfter: decimal
+        - note: string
+        - createdAt: datetime
+    }
+
+    class DailyQuote {
+        + sessionDate: date
+        + ycp: decimal
+        + open: decimal
+        + high: decimal
+        + low: decimal
+        + ltp: decimal
+        + volume: long = 0
+        + value: decimal = 0
+        + trades: int = 0
+        + changePct() decimal
+    }
+
+    class DailyMarketSummary {
+        + sessionDate: date
+        + dsex: decimal
+        + ds30: decimal
+        + dses: decimal
+        + turnover: decimal
+        + volume: long
+        + transactions: int
+        + advancing: int
+        + declining: int
+        + unchanged: int
+        + topGainers(limit: int) DailyQuote[]
+        + topLosers(limit: int) DailyQuote[]
+    }
+
+
+        class Company {
+        + symbol: string
+        + name: string
+        + sector: string
+        + category: string
+        + marginable: boolean = false
+        + listingYear: int
+        + faceValue: decimal = 10
+        + sharesOutstandingMn: decimal
+        + eps: decimal
+        + navPerShare: decimal
+        + lastDividendPct: decimal = 0
+        + indices: string[]
+        + peRatio() decimal
+        + getLatestQuote() DailyQuote
+        + getHistory(days: int) DailyQuote[]
+    }
+    class Order {
+        + id: int
+        + side: string
+        + type: string = 'market'
+        + quantity: int
+        + limitPrice: decimal
+        + status: string = 'pending'
+        + executedPrice: decimal
+        + fee: decimal = 0
+        + total: decimal
+        + realizedPnl: decimal
+        + createdAt: datetime
+        + executedAt: datetime
+        + place() Order
+        + execute(price: decimal) Order
+        + cancel() void
+    }
+
+    class Holding {
+        - quantity: int
+        - saleableQuantity: int
+        - averageCost: decimal
+        + totalCost()  decimal
+        + marketValue(price: decimal)  decimal
+        + unrealizedPnl(price: decimal)  decimal
+    }
+
+    class Portfolio {
+        + totalCost() decimal
+        + marketValue()  decimal
+        + realizedPnl()  decimal
+        + unrealizedPnl()  decimal
+        + totalEquity()  decimal
+        + marginableEquity()  decimal
+        + returnPct()  decimal
+    }
+
+    class WatchListItem {
+        - addedAt: datetime
+    }
+
+    class PriceAlert {
+        - targetPrice: decimal
+        - direction: string = 'above'
+        - triggered: boolean = false
+        - triggeredAt: datetime
+        - read: boolean = false
+        + check(price: decimal) boolean
+        + markRead() void
+    }
+
+    class NewsArticle {
+        - title: string
+        - url: string
+        - source: string
+        - publishedAt: datetime
+        + search(query: string) NewsArticle[]
+    }
+    class FundNav {
+        + date: date
+        + nav: decimal
+    }
+    
+    class Fund {
+        + symbol: string
+        + name: string
+        + type: string
+        + manager: string
+        + nav: decimal
+        + marketPrice: decimal
+        + expenseRatio: decimal
+        + getNavHistory(days: int) FundNav[]
+    }
+
+    class Announcement {
+        + title: string
+        + body: string
+        + publishedOn: date
+        + sourceUrl: string
+    }
+
+
+
+    class CorporateAction {
+        + type: string
+        + value: decimal
+        + recordDate: date
+        + applyToHoldings() void
+    }
+
+    class LeaderboardEntry {
+        + rank: int
+        + returnPct: decimal
+        + totalPnl: decimal
+        + portfolioValue: decimal
+    }
+
+    class Comment {
+        - id: int
+        + body: string
+        + createdAt: datetime
+        + edit(body: string) Comment
+        + delete() void
+    }
+
+    %% F2 / F9
+    User "1" -- "1" Wallet : owns
+    Wallet "1" *-- "0..*" WalletTransaction : history
+    %% F3 / F4 / F5 / F13
+    Company "1" *-- "1..*" DailyQuote : prices
+    DailyMarketSummary ..> DailyQuote : summarises
+    %% F6 / F7 / F8
+    User "1" *-- "0..*" Order : places
+    Order "1..*" --* "1" Company : placedOn
+    User "1" *-- "0..*" Holding : owns
+    Holding "*" --* "1" Company
+    %% F10 / F11 / F16
+    User "1" -- "1" Portfolio
+    Portfolio o-- Holding
+    Portfolio ..> Wallet : uses balance
+    LeaderboardEntry "1" --> "1" User : rank
+    LeaderboardEntry ..> Portfolio : ranked by
+    %% F12 / F18
+    User "1" *-- "0..*" WatchListItem
+    WatchListItem "0..*" --* "1" Company
+    User "1" *-- "0..*" PriceAlert
+    PriceAlert "0..*" --* "1" Company
+    %% F14
+    Company "1" *-- "0..*" Announcement: announces
+    %%ADD THIS MANUALLY
+    NewsArticle "0..*" -- "0..*" Company : mentions 
+    %% F15
+    Company "1" *-- "0..*" CorporateAction : performs
+    CorporateAction ..> Holding : adjusts
+    CorporateAction ..> Wallet : pays dividend
+    %% F19
+    Fund "1" *-- "0..*" FundNav : history
+    %% F20
+    User "1" -- "0..*" Comment : writes
+    Comment "0..*" --> "1" Company : about
