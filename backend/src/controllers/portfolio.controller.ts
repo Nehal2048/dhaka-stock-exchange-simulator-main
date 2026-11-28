@@ -20,8 +20,7 @@ export class PortfolioController {
   getPortfolio(@Req() req: any) {
     return this.portfolioModel.getPortfolio(req.user.id);
   }
-
-  // GET /api/portfolio/holdings -> holdings only (UML Holding)
+  // GET /api/portfolio/holdings -> holdings only (UML Holing)
   @Get('holdings')
   @Header('Cache-Control', 'private, no-store')
   getHoldings(@Req() req: any) {

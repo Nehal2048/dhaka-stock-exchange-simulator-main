@@ -5,6 +5,14 @@ export interface WatchlistEntry {
   symbol: string;
   name: string;
   sector: string;
+  category: 'A' | 'B' | 'N' | 'Z' | null;
+  marginable: boolean | null;
+  listingYear: number | null;
+  faceValue: number | null;
+  sharesOutstandingMn: number | null;
+  eps: number | null;
+  navPerShare: number | null;
+  lastDividendPct: number | null;
   addedAt: string;
   ltp: number | null;
   change: number | null;

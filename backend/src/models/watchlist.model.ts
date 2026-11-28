@@ -12,12 +12,35 @@ export interface WatchlistEntry {
   symbol: string;
   name: string;
   sector: string;
+  // Same company columns as the Companies table (null if the company row is missing).
+  category: string | null;
+  marginable: boolean | null;
+  listingYear: number | null;
+  faceValue: number | null;
+  sharesOutstandingMn: number | null;
+  eps: number | null;
+  navPerShare: number | null;
+  lastDividendPct: number | null;
   addedAt: string;
   ltp: number | null;
   change: number | null;
   changePct: number | null;
   volume: number | null;
   sessionDate: string | null;
+}
+
+// The companies columns the watchlist reads (embedded via companies(*)).
+interface CompanyColumns {
+  name?: string;
+  sector?: string;
+  category?: string;
+  marginable?: boolean;
+  listing_year?: number;
+  face_value?: number;
+  shares_outstanding_mn?: number;
+  eps?: number;
+  nav_per_share?: number;
+  last_dividend_pct?: number;
 }
 
 interface WatchlistRow {
@@ -36,7 +59,7 @@ export class WatchlistModel {
 async findByUser(userId: string): Promise<WatchlistEntry[]> {
     const { data, error } = await supabase()
       .from('watchlist_items')
-      .select('*, companies(name, sector)')
+      .select('*, companies(*)')
       .eq('user_id', userId);
 
     if (error) {
@@ -50,8 +73,8 @@ async findByUser(userId: string): Promise<WatchlistEntry[]> {
         const symbol = String(row.symbol);
         const quote = await this.quoteModel.getLatestQuote(symbol);
         const rawCompany = row.companies as
-          | { name?: string; sector?: string }
-          | Array<{ name?: string; sector?: string }>
+          | CompanyColumns
+          | CompanyColumns[]
           | null
           | undefined;
         const company = Array.isArray(rawCompany) ? rawCompany[0] : rawCompany;
@@ -61,6 +84,14 @@ async findByUser(userId: string): Promise<WatchlistEntry[]> {
           symbol,
           name: company?.name ?? symbol,
           sector: company?.sector ?? '—',
+          category: company?.category ?? null,
+          marginable: company?.marginable ?? null,
+          listingYear: company?.listing_year ?? null,
+          faceValue: company?.face_value ?? null,
+          sharesOutstandingMn: company?.shares_outstanding_mn ?? null,
+          eps: company?.eps ?? null,
+          navPerShare: company?.nav_per_share ?? null,
+          lastDividendPct: company?.last_dividend_pct ?? null,
           addedAt,
           ltp: quote?.close ?? null,
           change: quote?.change ?? null,

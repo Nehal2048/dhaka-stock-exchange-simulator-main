@@ -22,7 +22,6 @@ export interface Holding {
   marketValue: number | null; // UML marketValue(price)
   unrealizedPnl: number | null; // UML unrealizedPnl(price)
 }
-
 @Injectable()
 export class HoldingModel {
   constructor(private readonly tradeModel: TradeModel) {}
