@@ -52,21 +52,19 @@ interface DailyQuoteJoinRow {
 
 @Injectable()
 export class MarketSummaryModel {
-  async getOverview(moverLimit = 5): Promise<MarketOverview> {
-    const { data: summary, error: summaryError } = await supabase()
+async getOverview(moverLimit = 5): Promise<MarketOverview> {
+    const { data, error: summaryError } = await supabase()
       .from('daily_market_overview')
-      .select(
-        'session_date, dsex, ds30, dses, total_turnover, total_volume, total_trades, advancing, declining, unchanged',
-      )
+      .select('*')
       .order('session_date', { ascending: false })
       .limit(1)
-      .maybeSingle<OverviewRow>();
+      .maybeSingle<Record<string, unknown>>();
 
     if (summaryError) {
       throw new InternalServerErrorException(summaryError.message);
     }
 
-    if (!summary) {
+    if (!data) {
       return {
         sessionDate: null,
         dsex: null,
@@ -83,22 +81,27 @@ export class MarketSummaryModel {
       };
     }
 
+    const toNum = (v: unknown): number | null =>
+      v === null || v === undefined ? null : Number(v);
+
+    const sessionDate = String(data.session_date);
     const { topGainers, topLosers } = await this.getTopMovers(
-      summary.session_date,
+      sessionDate,
       moverLimit,
     );
 
     return {
-      sessionDate: summary.session_date,
-      dsex: summary.dsex ?? null,
-      ds30: summary.ds30 ?? null,
-      dses: summary.dses ?? null,
-      totalTurnover: summary.total_turnover ?? 0,
-      totalVolume: summary.total_volume ?? 0,
-      totalTrades: summary.total_trades ?? 0,
-      advancing: summary.advancing ?? 0,
-      declining: summary.declining ?? 0,
-      unchanged: summary.unchanged ?? 0,
+      sessionDate,
+      dsex: toNum(data.dsex ?? data.dsex_index),
+      ds30: toNum(data.ds30 ?? data.ds30_index),
+      dses: toNum(data.dses ?? data.dses_index),
+      totalTurnover:
+        toNum(data.total_turnover ?? data.turnover ?? data.total_value ?? data.value) ?? 0,
+      totalVolume: toNum(data.total_volume ?? data.volume) ?? 0,
+      totalTrades: toNum(data.total_trades ?? data.trades) ?? 0,
+      advancing: toNum(data.advancing ?? data.advanced ?? data.advances) ?? 0,
+      declining: toNum(data.declining ?? data.declined ?? data.declines) ?? 0,
+      unchanged: toNum(data.unchanged) ?? 0,
       topGainers,
       topLosers,
     };
