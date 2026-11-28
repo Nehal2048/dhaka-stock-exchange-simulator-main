@@ -1,48 +1,31 @@
-// Feature 4: Daily Market Overview · Owner: Jubair · Sprint 2
-// Backend: backend/src/controllers/market.controller.ts
-import { request } from "./api";
+// lib/market-api.ts · Feature 4 (Jubair)
+import { request } from './api';
 
-// UML DailyMarketSummary. Index values are null until uploaded for that day.
-export interface DailyMarketSummary {
-  sessionDate: string;
+export interface MarketMover {
+  symbol: string;
+  name: string;
+  ltp: number;
+  ycp: number;
+  change: number;
+  changePct: number;
+  volume: number;
+}
+
+export interface MarketOverview {
+  sessionDate: string | null;
   dsex: number | null;
   ds30: number | null;
   dses: number | null;
-  turnover: number;
-  volume: number;
-  transactions: number;
+  totalTurnover: number;
+  totalVolume: number;
+  totalTrades: number;
   advancing: number;
   declining: number;
   unchanged: number;
+  topGainers: MarketMover[];
+  topLosers: MarketMover[];
 }
 
-// UML DailyQuote (one day's prices) plus its company. Same shape as Quote in
-// company-details-api.ts.
-export interface CompanyQuote {
-  symbol: string;
-  name: string;
-  date: string;
-  ycp: number;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  value: number;
-  trades: number;
-  change: number | null;
-  changePct: number | null;
+export function getMarketOverview(limit = 5): Promise<MarketOverview> {
+  return request<MarketOverview>(`/market/overview?limit=${limit}`);
 }
-
-const query = (date?: string) => (date ? `&date=${date}` : "");
-
-export const marketApi = {
-  getSummary: (date?: string) =>
-    request<DailyMarketSummary>(
-      `/market/summary${date ? `?date=${date}` : ""}`,
-    ),
-  getGainers: (limit = 10, date?: string) =>
-    request<CompanyQuote[]>(`/market/gainers?limit=${limit}${query(date)}`),
-  getLosers: (limit = 10, date?: string) =>
-    request<CompanyQuote[]>(`/market/losers?limit=${limit}${query(date)}`),
-};

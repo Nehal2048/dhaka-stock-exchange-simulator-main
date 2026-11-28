@@ -1,21 +1,36 @@
-// Feature 12: Personal Watchlist · Owner: Jubair · Sprint 2
-// Backend: backend/src/controllers/watchlist.controller.ts (UML WatchListItem)
-import { request } from "./api";
+// lib/watchlist-api.ts · Feature 12 (Jubair)
+import { request } from './api';
 
-export interface WatchListItem {
+export interface WatchlistEntry {
   symbol: string;
   name: string;
+  sector: string;
   addedAt: string;
-  lastPrice: number | null;
+  ltp: number | null;
   change: number | null;
   changePct: number | null;
+  volume: number | null;
+  sessionDate: string | null;
 }
 
-const path = (symbol: string) => `/watchlist/${encodeURIComponent(symbol)}`;
+export function getWatchlist(): Promise<WatchlistEntry[]> {
+  return request<WatchlistEntry[]>('/watchlist');
+}
 
-export const watchlistApi = {
-  getAll: () => request<WatchListItem[]>("/watchlist"),
-  isSaved: (symbol: string) => request<{ saved: boolean }>(path(symbol)),
-  add: (symbol: string) => request<void>(path(symbol), undefined, "PUT"),
-  remove: (symbol: string) => request<void>(path(symbol), undefined, "DELETE"),
-};
+export function getWatchlistStatus(symbol: string): Promise<{ watched: boolean }> {
+  return request<{ watched: boolean }>(`/watchlist/${encodeURIComponent(symbol)}`);
+}
+
+export function addToWatchlist(symbol: string): Promise<{ symbol: string; watched: true }> {
+  return request<{ symbol: string; watched: true }>(
+    `/watchlist/${encodeURIComponent(symbol)}`,
+    { method: 'POST' },
+  );
+}
+
+export function removeFromWatchlist(symbol: string): Promise<{ symbol: string; watched: false }> {
+  return request<{ symbol: string; watched: false }>(
+    `/watchlist/${encodeURIComponent(symbol)}`,
+    { method: 'DELETE' },
+  );
+}
