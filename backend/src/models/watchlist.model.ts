@@ -33,32 +33,35 @@ interface WatchlistRow {
 export class WatchlistModel {
   constructor(private readonly quoteModel: QuoteModel) {}
 
-  async findByUser(userId: string): Promise<WatchlistEntry[]> {
+async findByUser(userId: string): Promise<WatchlistEntry[]> {
     const { data, error } = await supabase()
       .from('watchlist_items')
-      .select('symbol, created_at, companies(name, sector)')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .returns<WatchlistRow[]>();
+      .select('*, companies(name, sector)')
+      .eq('user_id', userId);
 
     if (error) {
       throw new InternalServerErrorException(error.message);
     }
 
-    const rows = data ?? [];
+    const rows = (data ?? []) as Array<Record<string, unknown>>;
 
-    return Promise.all(
+    const entries = await Promise.all(
       rows.map(async (row) => {
-        const quote = await this.quoteModel.getLatestQuote(row.symbol);
-        const company = Array.isArray(row.companies)
-          ? row.companies[0]
-          : row.companies;
+        const symbol = String(row.symbol);
+        const quote = await this.quoteModel.getLatestQuote(symbol);
+        const rawCompany = row.companies as
+          | { name?: string; sector?: string }
+          | Array<{ name?: string; sector?: string }>
+          | null
+          | undefined;
+        const company = Array.isArray(rawCompany) ? rawCompany[0] : rawCompany;
+        const addedAt = String(row.added_at ?? row.created_at ?? '');
 
         return {
-          symbol: row.symbol,
-          name: company?.name ?? row.symbol,
+          symbol,
+          name: company?.name ?? symbol,
           sector: company?.sector ?? '—',
-          addedAt: row.created_at,
+          addedAt,
           ltp: quote?.close ?? null,
           change: quote?.change ?? null,
           changePct: quote?.changePct ?? null,
@@ -67,6 +70,8 @@ export class WatchlistModel {
         };
       }),
     );
+
+    return entries.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   }
 
   async isWatched(userId: string, symbol: string): Promise<{ watched: boolean }> {
