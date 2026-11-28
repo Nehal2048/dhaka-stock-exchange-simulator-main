@@ -15,7 +15,8 @@ const { NestFactory } = require("../../backend/node_modules/@nestjs/core"),
 const config = require("../../backend/dist/config"),
   { AppModule } = require("../../backend/dist/app.module"),
   { UserModel } = require("../../backend/dist/models/user.model"),
-  { WalletModel } = require("../../backend/dist/models/wallet.model");
+  { WalletModel } = require("../../backend/dist/models/wallet.model"),
+  { TradeModel } = require("../../backend/dist/models/trade.model");
 const origin = "http://127.0.0.1:3107",
   out = process.env.DSE_SCREENSHOT_DIR;
 if (!out) throw new Error("Set private screenshot directory");
@@ -59,6 +60,12 @@ const factorsFor = (token) =>
     reads = 0,
     mutations = 0,
     logouts = 0;
+  let tradeReads = 0;
+  app.get(TradeModel).findTrades = async (owner) => {
+    assert.equal(owner, id);
+    tradeReads++;
+    return [];
+  };
   model.resolveIdentity = async (token) =>
     token === "expired" ? null : userFor(token);
   model.findByToken = model.resolveIdentity;
@@ -158,6 +165,12 @@ const factorsFor = (token) =>
   };
   await app.listen(0, "127.0.0.1");
   const api = "http://127.0.0.1:" + app.getHttpServer().address().port;
+  const tradeHistory = (token) =>
+    fetch(api + "/api/trades", { headers: { Authorization: "Bearer " + token } });
+  assert.equal((await tradeHistory("password")).status, 403);
+  assert.equal(tradeReads, 0);
+  assert.equal((await tradeHistory("elevated")).status, 200);
+  assert.equal(tradeReads, 1);
   const browser = await chromium.launch({
     headless: true,
     executablePath:
@@ -187,6 +200,17 @@ const factorsFor = (token) =>
       const req = route.request(),
         url = new URL(req.url());
       if (url.pathname.startsWith("/api/")) {
+        // Dashboard widgets are outside this wallet security fixture.
+        if (
+          req.method() === "GET" &&
+          ["/api/portfolio", "/api/watchlist", "/api/market", "/api/market/summary", "/api/market/gainers", "/api/market/losers"].includes(url.pathname)
+        )
+          return route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            headers: { "Access-Control-Allow-Origin": "*" },
+            body: JSON.stringify({ message: "Dashboard widget unavailable in wallet fixture" }),
+          });
         if (url.pathname === "/api/companies")
           return route.fulfill({
             contentType: "application/json",
@@ -201,7 +225,10 @@ const factorsFor = (token) =>
             "/api/auth/me",
             "/api/auth/logout",
             "/api/auth/refresh",
-          ].includes(url.pathname) || url.pathname.startsWith("/api/wallet"),
+          ].includes(url.pathname) ||
+            url.pathname.startsWith("/api/wallet") ||
+            (url.pathname === "/api/trades" && ["GET", "OPTIONS"].includes(req.method())),
+          `Unexpected fixture request: ${req.method()} ${url.pathname}`,
         );
         const response = await route.fetch({
           url: api + url.pathname + url.search,

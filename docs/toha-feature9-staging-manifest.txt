@@ -1,0 +1,42 @@
+# Feature 9 ledger implementation
+backend/src/app.module.ts
+backend/src/controllers/ledger-query.ts
+backend/src/controllers/ledger.controller.ts
+backend/src/models/ledger-cursor.ts
+backend/src/models/ledger.model.ts
+backend/src/models/ledger.types.ts
+frontend/app/ledger/ledger-view.tsx
+frontend/app/ledger/ledger.css
+frontend/app/ledger/use-ledger.ts
+frontend/lib/ledger-api.ts
+
+# Supabase migration proposals and documentation
+backend/proposals/ledger/01_ledger_read_page.up.sql
+backend/proposals/ledger/02_ledger_indexes.up.sql
+backend/proposals/ledger/03_ledger.verify.sql
+backend/proposals/ledger/04_ledger.rollback.sql
+backend/proposals/ledger/README.md
+docs/toha-feature9-ledger.md
+docs/toha-feature9-staging-manifest.txt
+
+# Wallet chart improvements
+frontend/app/wallet/wallet-history-chart.tsx
+frontend/app/wallet/wallet-history-chart.css
+frontend/app/wallet/wallet-chart-presentation.ts
+
+# Shared header fix
+frontend/app/components/site-header.tsx
+
+# Next.js security patch
+frontend/package.json
+frontend/package-lock.json
+
+# Tests
+backend/tests/database/ledger-database.test.cjs
+backend/tests/database/ledger-db-fixture.cjs
+backend/tests/ledger.test.cjs
+frontend/tests/ledger-browser.cjs
+frontend/tests/ledger.test.cjs
+frontend/tests/wallet-chart-presentation.test.cjs
+frontend/tests/wallet-premium-chart-browser.cjs
+frontend/tests/wallet-mfa-browser.cjs

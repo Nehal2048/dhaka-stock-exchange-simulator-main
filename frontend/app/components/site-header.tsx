@@ -28,40 +28,48 @@ export function SiteHeader({ userName }: { userName?: string }) {
 
   return (
     <header className="border-b border-border bg-surface">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2">
-            <Logo />
-            <span className="hidden font-semibold tracking-tight sm:inline">
-              DSE Simulator
-            </span>
-          </Link>
-          <nav className="flex gap-4 text-sm">
-            {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="text-muted hover:text-foreground"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="flex items-center gap-3 text-sm">
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6 xl:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <Link
+          href="/"
+          aria-label="DSE Simulator home"
+          className="flex w-fit items-center gap-2"
+        >
+          <Logo />
+          <span className="hidden font-semibold tracking-tight sm:inline">
+            DSE Simulator
+          </span>
+        </Link>
+        <div className="flex items-center justify-end gap-3 text-sm xl:col-start-3 xl:row-start-1">
           <ThemeToggle />
           {userName && (
-            <span className="hidden text-muted md:inline">
+            <span
+              className="hidden max-w-28 truncate text-muted md:inline"
+              title={userName}
+            >
               {userName}
             </span>
           )}
           <button
             onClick={logout}
-            className="rounded-lg border border-border-strong px-3 py-1.5 font-medium transition hover:bg-surface-muted"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-border-strong px-3 py-1.5 font-medium transition hover:bg-surface-muted"
           >
             Log out
           </button>
         </div>
+        <nav
+          aria-label="Main navigation"
+          className="col-span-2 flex min-w-0 flex-wrap gap-x-4 gap-y-2 text-sm xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:justify-center"
+        >
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="whitespace-nowrap rounded-sm text-muted hover:text-foreground"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
       </div>
     </header>
   );
