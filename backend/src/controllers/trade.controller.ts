@@ -17,7 +17,8 @@ import { TradeModel } from '../models/trade.model';
 import { WalletMfaGuard } from '../wallet-mfa.guard';
 
 export class TradeOrderBody {
-  @IsString() @Matches(/^[A-Za-z0-9]{1,15}$/) symbol: string;
+  // DSE trading codes, sometimes with - & ( ), e.g. AL-HAJTEX, AMCL(PRAN)
+  @IsString() @Matches(/^[A-Za-z0-9][A-Za-z0-9&()-]{0,14}$/) symbol: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(10_000_000) quantity: number;
   // One key per order (the client makes a new one for each order, reuses it on retry).
   @IsString()

@@ -1,5 +1,6 @@
 FEATURES.md
 SPRINTS.md
+SPRINTS.pdf
 # Private local Sprint 1 evidence and workflow
 /backend/proposals/inspection-results/
 /backend/proposals/profile-wallet-inspection-summary.json
@@ -7,3 +8,4 @@ SPRINTS.md
 /.agents/
 /profile-wallet-handoff.md
 SPRINTS.pdf
+*.pdf

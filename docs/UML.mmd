@@ -178,18 +178,24 @@ classDiagram
         + id: int
         + trigger: string = 'manual'
         + status: string = 'running'
+        + parts: string[]
         + startedAt: datetime
         + finishedAt: datetime
         + sessionDate: date
         + quotesUpdated: int = 0
+        + summariesUpdated: int = 0
+        + companiesUpdated: int = 0
+        + announcementsAdded: int = 0
+        + newsAdded: int = 0
         + error: string
-        + run() MarketSync
+        + warnings: string[]
+        + run(parts: string[]) MarketSync
     }
 
     class SyncSchedule {
         + enabled: boolean = false
-        + runAt: string = '15:00'
-        + update(enabled: boolean, runAt: string) SyncSchedule
+        + times: string[]
+        + update(enabled: boolean, times: string[]) SyncSchedule
     }
 
     class PortfolioImport {
@@ -233,6 +239,9 @@ classDiagram
     SyncSchedule ..> MarketSync : starts
     MarketSync ..> DailyQuote : updates
     MarketSync ..> DailyMarketSummary : updates
+    MarketSync ..> Company : updates
+    MarketSync ..> Announcement : adds
+    MarketSync ..> NewsArticle : stores
     MarketSync ..> PriceAlert : checks
     %% F6 / F8
     User "1" *-- "0..*" Order : places
