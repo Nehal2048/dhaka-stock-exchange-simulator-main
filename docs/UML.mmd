@@ -81,25 +81,22 @@ classDiagram
         + lastDividendPct: decimal = 0
         + indices: string[]
         + peRatio() decimal
+        + pbRatio() decimal
+        + dividendYield() decimal
+        + marketCap() decimal
         + getLatestQuote() DailyQuote
         + getHistory(days: int) DailyQuote[]
     }
     class Order {
         + id: int
         + side: string
-        + type: string = 'market'
         + quantity: int
-        + limitPrice: decimal
-        + status: string = 'pending'
-        + executedPrice: decimal
+        + price: decimal
         + fee: decimal = 0
         + total: decimal
         + realizedPnl: decimal
         + createdAt: datetime
-        + executedAt: datetime
         + place() Order
-        + execute(price: decimal) Order
-        + cancel() void
     }
 
     class Holding {
@@ -109,6 +106,7 @@ classDiagram
         + totalCost()  decimal
         + marketValue(price: decimal)  decimal
         + unrealizedPnl(price: decimal)  decimal
+        + pnlPct(price: decimal)  decimal
     }
 
     class Portfolio {
@@ -119,6 +117,15 @@ classDiagram
         + totalEquity()  decimal
         + marginableEquity()  decimal
         + returnPct()  decimal
+        + getPnlHistory(days: int)  PnlPoint[]
+    }
+
+    class PnlPoint {
+        + date: date
+        + totalCost: decimal
+        + marketValue: decimal
+        + realizedPnl: decimal
+        + unrealizedPnl: decimal
     }
 
     class WatchListItem {
@@ -167,11 +174,37 @@ classDiagram
 
 
 
-    class CorporateAction {
-        + type: string
-        + value: decimal
-        + recordDate: date
-        + applyToHoldings() void
+    class MarketSync {
+        + id: int
+        + trigger: string = 'manual'
+        + status: string = 'running'
+        + startedAt: datetime
+        + finishedAt: datetime
+        + sessionDate: date
+        + quotesUpdated: int = 0
+        + error: string
+        + run() MarketSync
+    }
+
+    class SyncSchedule {
+        + enabled: boolean = false
+        + runAt: string = '15:00'
+        + update(enabled: boolean, runAt: string) SyncSchedule
+    }
+
+    class PortfolioImport {
+        - fileName: string
+        - status: string = 'review'
+        - cashBalance: decimal
+        - uploadedAt: datetime
+        + extract() ImportedHolding[]
+        + confirm() Portfolio
+    }
+
+    class ImportedHolding {
+        - symbol: string
+        - quantity: int
+        - averageCost: decimal
     }
 
     class LeaderboardEntry {
@@ -195,7 +228,13 @@ classDiagram
     %% F3 / F4 / F5 / F13
     Company "1" *-- "1..*" DailyQuote : prices
     DailyMarketSummary ..> DailyQuote : summarises
-    %% F6 / F7 / F8
+    %% F7
+    User "1" -- "0..*" MarketSync : starts
+    SyncSchedule ..> MarketSync : starts
+    MarketSync ..> DailyQuote : updates
+    MarketSync ..> DailyMarketSummary : updates
+    MarketSync ..> PriceAlert : checks
+    %% F6 / F8
     User "1" *-- "0..*" Order : places
     Order "1..*" --* "1" Company : placedOn
     User "1" *-- "0..*" Holding : owns
@@ -204,6 +243,7 @@ classDiagram
     User "1" -- "1" Portfolio
     Portfolio o-- Holding
     Portfolio ..> Wallet : uses balance
+    Portfolio ..> PnlPoint : calculates
     LeaderboardEntry "1" --> "1" User : rank
     LeaderboardEntry ..> Portfolio : ranked by
     %% F12 / F18
@@ -216,9 +256,11 @@ classDiagram
     %%ADD THIS MANUALLY
     NewsArticle "0..*" -- "0..*" Company : mentions 
     %% F15
-    Company "1" *-- "0..*" CorporateAction : performs
-    CorporateAction ..> Holding : adjusts
-    CorporateAction ..> Wallet : pays dividend
+    User "1" *-- "0..*" PortfolioImport : uploads
+    PortfolioImport "1" *-- "1..*" ImportedHolding
+    ImportedHolding "0..*" --> "1" Company
+    PortfolioImport ..> Holding : creates
+    PortfolioImport ..> Wallet : sets balance
     %% F19
     Fund "1" *-- "0..*" FundNav : history
     %% F20

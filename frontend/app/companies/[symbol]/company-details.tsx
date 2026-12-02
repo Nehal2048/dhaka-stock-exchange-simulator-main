@@ -14,6 +14,8 @@ import { PriceChart, type ChartView, type Metric } from './price-chart';
 import { TradePanel } from '../../components/trade-panel';
 import { WatchlistButton } from '../../components/watchlist-button';
 import { CompanyAnnouncements } from '../../components/company-announcements';
+import { CompanyPriceAlert } from '../../components/company-price-alert';
+import { CompanyComments } from '../../components/company-comments';
 
 const RANGES = [
   { label: '1W', days: 7 },
@@ -141,6 +143,7 @@ export default function CompanyDetails({ symbol }: { symbol: string }) {
           <a href="#trade" className="text-link hover:underline">Trade</a>
           <a href="#financials" className="text-link hover:underline">Financials</a>
           <a href="#announcements" className="text-link hover:underline">Announcements</a>
+          <a href="#discussion" className="text-link hover:underline">Discussion</a>
         </nav>
       </section>
 
@@ -199,6 +202,11 @@ export default function CompanyDetails({ symbol }: { symbol: string }) {
         <TradePanel symbol={d.symbol} />
       </div>
 
+      {/* Feature 18 · Tahmid (app/components/company-price-alert.tsx) */}
+      <div id="alert" className="scroll-mt-4 print:hidden">
+        <CompanyPriceAlert symbol={d.symbol} />
+      </div>
+
       {/* Key statistics */}
       <section id="financials" className="scroll-mt-4 rounded-xl border border-border bg-surface p-5 sm:p-6">
         <h2 className="mb-4 text-lg font-semibold">Key statistics</h2>
@@ -218,6 +226,11 @@ export default function CompanyDetails({ symbol }: { symbol: string }) {
       {/* Feature 14 · Tahmid (app/components/company-announcements.tsx) */}
       <div id="announcements" className="scroll-mt-4 print:hidden">
         <CompanyAnnouncements symbol={d.symbol} />
+      </div>
+
+      {/* Feature 20 · Tahmid (app/components/company-comments.tsx) */}
+      <div id="discussion" className="scroll-mt-4 print:hidden">
+        <CompanyComments symbol={d.symbol} />
       </div>
     </div>
   );

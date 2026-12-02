@@ -3,16 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "./auth-card";
+import { NotificationBell } from "./notification-bell";
 import { ProfileMenu } from "./profile-menu";
 
-// Shared top bar. All Sprint 1 and Sprint 2 links are already here so nobody needs to edit
-// this file during the sprint. Ask the project manager to add links for later sprints.
+// Shared top bar. All links up to Sprint 3 are already here so nobody needs to edit this
+// file during the sprint. Ask the project manager to add links for later sprints.
+// Price alerts (Feature 18) are the bell on the right; Market data sync (Feature 7, admins)
+// is in the profile menu.
 const links = [
   { href: "/", label: "Dashboard" }, // Features 4, 8, 12 (see app/dashboard.tsx)
   { href: "/companies", label: "Companies" }, // Feature 3 · Tahmid
+  { href: "/compare", label: "Compare" }, // Feature 13 · Jubair
   { href: "/watchlist", label: "Watchlist" }, // Feature 12 · Jubair
   { href: "/news", label: "News" }, // Feature 14 · Tahmid
-  { href: "/portfolio", label: "Portfolio", also: ["/trades", "/ledger"] }, // Feature 8 · Nehal (Trades & Ledger are in its tabs)
+  { href: "/portfolio", label: "Portfolio", also: ["/trades", "/ledger"] }, // Features 8, 10 · Nehal (Trades & Ledger are in its tabs)
   { href: "/wallet", label: "Wallet" }, // Feature 2 · Toha
   { href: "/profile", label: "Profile" }, // Feature 1 · Toha
 ] as { href: string; label: string; also?: string[] }[];
@@ -41,7 +45,8 @@ export function SiteHeader({ userName }: { userName?: string }) {
             DSE Simulator
           </span>
         </Link>
-        <div className="flex items-center justify-end xl:col-start-3 xl:row-start-1">
+        <div className="flex items-center justify-end gap-2 xl:col-start-3 xl:row-start-1">
+          <NotificationBell />
           <ProfileMenu userName={userName} />
         </div>
         <nav

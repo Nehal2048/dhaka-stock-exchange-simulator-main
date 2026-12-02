@@ -1,14 +1,21 @@
 "use client";
 
 // Profile icon in the site header. Clicking it opens a small menu with the user's name,
-// the theme switch and the log-out button.
+// the admin pages (admins only), the theme switch and the log-out button.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, token, type User } from "@/lib/api";
 import { ThemeToggle } from "./theme-toggle";
 
-// Pages that don't pass a name get it from /auth/me once, then reuse it while navigating.
-let cachedUser: Pick<User, "name" | "email"> | null = null;
+// Admin pages, shown only to admins. Feature 17 (Admin dashboard) adds its links here.
+const adminLinks = [
+  { href: "/admin/sync", label: "Market data sync" }, // Feature 7 · Nehal
+];
+
+// Name, email and role come from /auth/me the first time the menu opens, then are reused
+// while navigating.
+let cachedUser: Pick<User, "name" | "email" | "role"> | null = null;
 
 export function ProfileMenu({ userName }: { userName?: string }) {
   const router = useRouter();
@@ -17,13 +24,13 @@ export function ProfileMenu({ userName }: { userName?: string }) {
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState(cachedUser);
 
-  // Fetch the name/email the first time the menu opens, if the page didn't provide it.
+  // Fetch name, email and role the first time the menu opens.
   useEffect(() => {
     if (!open || user || !token.get()) return;
     api
       .me()
       .then((me) => {
-        cachedUser = { name: me.name, email: me.email };
+        cachedUser = { name: me.name, email: me.email, role: me.role };
         setUser(cachedUser);
       })
       .catch(() => {});
@@ -104,6 +111,24 @@ export function ProfileMenu({ userName }: { userName?: string }) {
               </p>
             )}
           </div>
+          {user?.role === "admin" && (
+            <>
+              <div className="my-1 border-t border-border" />
+              <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted">
+                Admin
+              </p>
+              {adminLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setOpen(false)}
+                  className="block rounded-lg px-3 py-2 text-foreground transition hover:bg-surface-muted"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </>
+          )}
           <div className="my-1 border-t border-border" />
           <div className="flex items-center justify-between gap-3 px-3 py-2">
             <span className="text-muted">Theme</span>

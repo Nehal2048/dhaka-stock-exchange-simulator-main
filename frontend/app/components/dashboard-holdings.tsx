@@ -128,7 +128,11 @@ function Body({ state }: { state: State }) {
     <>
       <dl className="grid grid-cols-2 gap-3">
         <Figure label="Current value" value={money(value)} />
-        <Figure label="Invested" value={money(invested)} hint="incl. commission" />
+        <Figure
+          label="Invested"
+          value={money(invested)}
+          hint="incl. commission"
+        />
         <Figure
           label="Value change"
           value={signed(change)}
@@ -145,7 +149,10 @@ function Body({ state }: { state: State }) {
 
       <ul className="mt-4 divide-y divide-border">
         {shown.map((r) => (
-          <li key={r.symbol} className="flex items-center justify-between gap-3 py-2.5">
+          <li
+            key={r.symbol}
+            className="flex items-center justify-between gap-3 py-2.5"
+          >
             <div className="min-w-0">
               <Link
                 href={`/companies/${encodeURIComponent(r.symbol)}`}
