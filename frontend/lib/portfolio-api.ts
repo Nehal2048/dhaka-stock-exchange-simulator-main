@@ -49,13 +49,15 @@ async function portfolioRequest<T>(path: string): Promise<T> {
 export interface CompanyPnl {
   symbol: string;
   name: string | null;
-  quantity: number;
-  totalCost: number;
+  quantity: number; // still held (0 = sold completely)
+  invested: number; // everything bought, incl. commission
+  totalCost: number; // cost of the shares still held
   marketValue: number | null;
   realizedPnl: number;
   unrealizedPnl: number | null;
+  unrealizedPct: number | null; // unrealized ÷ cost held
   totalPnl: number;
-  pnlPct: number | null;
+  pnlPct: number | null; // total P/L ÷ invested
 }
 
 export interface PnlPoint {
@@ -72,9 +74,14 @@ export interface PnlReport {
   realizedPnl: number;
   unrealizedPnl: number;
   totalPnl: number;
-  pnlPct: number;
-  byCompany: CompanyPnl[];
-  history: PnlPoint[];
+  pnlPct: number; // total P/L ÷ cost of shares held (Portfolio returnPct)
+  unrealizedPct: number;
+  realizedPct: number | null; // realized ÷ cost of shares sold
+  invested: number;
+  commission: number;
+  days: number;
+  byCompany: CompanyPnl[]; // biggest total P/L first
+  history: PnlPoint[]; // oldest first
 }
 
 export const portfolioApi = {

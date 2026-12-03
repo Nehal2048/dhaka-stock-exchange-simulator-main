@@ -90,4 +90,12 @@ export class HoldingModel {
       this.marketValue(quantity, price) - this.totalCost(quantity, averageCost),
     );
   }
+
+  // UML pnlPct(price): unrealizedPnl(price) ÷ totalCost() × 100 (Feature 10)
+  pnlPct(quantity: number, averageCost: number, price: number): number {
+    const cost = this.totalCost(quantity, averageCost);
+    return cost
+      ? round((this.unrealizedPnl(quantity, averageCost, price) / cost) * 100)
+      : 0;
+  }
 }
