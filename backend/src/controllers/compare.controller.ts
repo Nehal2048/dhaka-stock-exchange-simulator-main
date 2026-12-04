@@ -1,5 +1,11 @@
-// Feature 13: Stock Comparison and Financial Ratios · Owner: Jubair · Sprint 3
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+// Feature 13: Stock Comparison and Financial Ratios · Owner: Jubair
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
 import { ComparisonModel } from '../models/comparison.model';
 
@@ -8,15 +14,19 @@ import { ComparisonModel } from '../models/comparison.model';
 export class CompareController {
   constructor(private readonly comparisonModel: ComparisonModel) {}
 
-  // GET /api/compare?symbols=GP,BATBC,SQURPHARMA&days=365
+  // GET /api/compare?symbols=GP,BATBC&days=365
   @Get()
-  compare(@Query('symbols') symbols = '', @Query('days') days = '365') {
-    return this.comparisonModel.compare(
-      symbols
-        .split(',')
-        .map((s) => s.trim().toUpperCase())
-        .filter(Boolean),
-      Number(days) || 365,
-    );
+  compare(
+    @Query('symbols') symbols?: string,
+    @Query('days') days: string = '365',
+  ) {
+    if (!symbols) {
+      throw new BadRequestException(
+        'Query parameter "symbols" is required (e.g. ?symbols=GP,BATBC).',
+      );
+    }
+
+    const list = symbols.split(',');
+    return this.comparisonModel.compare(list, Number(days) || 365);
   }
 }
