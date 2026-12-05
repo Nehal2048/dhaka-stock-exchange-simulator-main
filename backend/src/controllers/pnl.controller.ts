@@ -11,9 +11,21 @@ export class PnlController {
   constructor(private readonly pnlModel: PnlModel) {}
 
   // GET /api/portfolio/pnl?days=90 -> totals, P/L per company and the P/L history
+  // &symbols=GP,BATBC -> the history covers only those companies (totals stay whole)
   @Get()
   @Header('Cache-Control', 'private, no-store')
-  getReport(@Req() req: any, @Query('days') days = '90') {
-    return this.pnlModel.getReport(req.user.id, Number(days) || 90);
+  getReport(
+    @Req() req: any,
+    @Query('days') days = '90',
+    @Query('symbols') symbols = '',
+  ) {
+    return this.pnlModel.getReport(
+      req.user.id,
+      Number(days) || 90,
+      symbols
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean),
+    );
   }
 }

@@ -14,7 +14,7 @@ import {
 } from "@/lib/portfolio-api";
 import { money } from "@/lib/trade-api";
 import { ProfileShell, card } from "../../profile/profile-shell";
-import { PnlChart } from "./pnl-chart";
+import { METRICS, PnlChart, type PnlLine, type PnlMetric } from "./pnl-chart";
 
 const RANGES = [
   { label: "1M", days: 30 },
@@ -22,6 +22,8 @@ const RANGES = [
   { label: "6M", days: 182 },
   { label: "1Y", days: 365 },
 ];
+
+const MAX_COMPARED = 4; // more lines than this become hard to tell apart
 
 type SortKey = "totalPnl" | "realizedPnl" | "unrealizedPnl" | "invested";
 
@@ -44,16 +46,24 @@ export function PnlView() {
 
 function PnlContent() {
   const [days, setDays] = useState(91);
+  const [only, setOnly] = useState<string[]>([]); // chart companies; empty = all
+  const [metric, setMetric] = useState<PnlMetric>("pnl");
   const [report, setReport] = useState<PnlReport | null>(null);
+  const [loadedFor, setLoadedFor] = useState("");
   const [error, setError] = useState<{ message: string; mfa: boolean } | null>(
     null,
   );
+  const wanted = `${days}|${only.join(",")}`;
 
   useEffect(() => {
     let current = true;
     portfolioApi
-      .getPnl(days)
-      .then((r) => current && setReport(r))
+      .getPnl(days, only)
+      .then((r) => {
+        if (!current) return;
+        setReport(r);
+        setLoadedFor(`${days}|${only.join(",")}`);
+      })
       .catch(
         (e: unknown) =>
           current &&
@@ -67,7 +77,35 @@ function PnlContent() {
     return () => {
       current = false;
     };
-  }, [days]);
+  }, [days, only]);
+
+  // Toggles one company in the chart filter, keeping a stable order.
+  const toggleCompany = (symbol: string) =>
+    setOnly((list) =>
+      list.includes(symbol)
+        ? list.filter((s) => s !== symbol)
+        : list.length < MAX_COMPARED
+          ? [...list, symbol].sort()
+          : list,
+    );
+
+  // One line for the whole portfolio or one company; one per company to compare them.
+  const lines: PnlLine[] = !report
+    ? []
+    : report.series.length > 1
+      ? report.series.map((s) => ({
+          key: s.symbol,
+          label: s.symbol,
+          points: s.points,
+        }))
+      : [
+          {
+            key: report.historyOf[0] ?? "all",
+            label: report.historyOf[0] ?? "All companies",
+            points: report.history,
+          },
+        ];
+  const metricInfo = METRICS.find((m) => m.value === metric)!;
 
   if (error)
     return (
@@ -107,9 +145,16 @@ function PnlContent() {
       <section className={card}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Total P/L over time</h2>
+            <h2 className="text-lg font-semibold">
+              {metricInfo.label} over time
+            </h2>
             <p className="text-xs text-muted">
-              Realized + unrealized, at each trading day&apos;s closing prices
+              {only.length > 1
+                ? `Comparing ${only.join(", ")}`
+                : only.length
+                  ? only[0]
+                  : "All companies"}{" "}
+              · {metricInfo.help}
             </p>
           </div>
           <div
@@ -134,10 +179,107 @@ function PnlContent() {
             ))}
           </div>
         </div>
-        <PnlChart points={report.history} />
+        <div
+          role="group"
+          aria-label="What the chart shows"
+          className="mb-3 inline-flex flex-wrap rounded-lg border border-border-strong p-0.5"
+        >
+          {METRICS.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              title={m.help}
+              aria-pressed={metric === m.value}
+              onClick={() => setMetric(m.value)}
+              className={`rounded-md px-3 py-1 text-sm transition ${
+                metric === m.value
+                  ? "bg-surface-muted font-medium text-foreground"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <CompanyFilter
+          symbols={report.byCompany.map((c) => c.symbol).sort()}
+          selected={only}
+          onToggle={toggleCompany}
+          onAll={() => setOnly([])}
+        />
+        <div
+          aria-busy={wanted !== loadedFor}
+          className={`transition-opacity ${wanted !== loadedFor ? "opacity-50" : ""}`}
+        >
+          <PnlChart lines={lines} metric={metric} />
+        </div>
       </section>
       <CompanyTable rows={report.byCompany} />
     </>
+  );
+}
+
+// Which companies the chart covers: "All", or any mix of the companies you've traded.
+function CompanyFilter({
+  symbols,
+  selected,
+  onToggle,
+  onAll,
+}: {
+  symbols: string[];
+  selected: string[];
+  onToggle: (symbol: string) => void;
+  onAll: () => void;
+}) {
+  if (symbols.length < 2) return null;
+  const chip = (active: boolean) =>
+    `rounded-full border px-3 py-1 text-xs transition ${
+      active
+        ? "border-primary bg-surface-muted font-medium text-foreground"
+        : "border-border-strong text-muted hover:text-foreground"
+    }`;
+  return (
+    <div
+      role="group"
+      aria-label="Companies in the chart"
+      className="mb-4 flex flex-wrap items-center gap-2"
+    >
+      <span className="text-xs text-muted">Companies:</span>
+      <button
+        type="button"
+        aria-pressed={selected.length === 0}
+        onClick={onAll}
+        className={chip(selected.length === 0)}
+      >
+        All
+      </button>
+      {symbols.map((s) => {
+        const on = selected.includes(s);
+        const full = !on && selected.length >= MAX_COMPARED;
+        return (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={on}
+            disabled={full}
+            title={
+              full
+                ? `Compare up to ${MAX_COMPARED} companies at a time`
+                : undefined
+            }
+            onClick={() => onToggle(s)}
+            className={`${chip(on)} disabled:cursor-not-allowed disabled:opacity-40`}
+          >
+            {s}
+          </button>
+        );
+      })}
+      {selected.length > 1 && (
+        <span className="text-xs text-muted">
+          Pick up to {MAX_COMPARED} to compare.
+        </span>
+      )}
+    </div>
   );
 }
 

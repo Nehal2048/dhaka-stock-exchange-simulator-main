@@ -32,6 +32,13 @@ export interface PnlPoint {
   marketValue: number; // their value at that day's closing prices
   realizedPnl: number; // running total up to this day
   unrealizedPnl: number;
+  invested: number; // everything bought up to this day, incl. commission
+}
+
+// One company's own history, for comparing companies on the chart.
+export interface PnlSeries {
+  symbol: string;
+  points: PnlPoint[];
 }
 
 export interface PnlReport {
@@ -47,7 +54,9 @@ export interface PnlReport {
   commission: number; // all commission paid on buys and sells
   days: number; // length of the history
   byCompany: CompanyPnl[]; // biggest total P/L first
+  historyOf: string[]; // companies the history is limited to (empty = all)
   history: PnlPoint[]; // UML getPnlHistory(days), oldest first
+  series: PnlSeries[]; // one history per company when 2+ are chosen (else empty)
 }
 
 interface TradeRow {
@@ -68,6 +77,11 @@ interface Tally {
   commission: number;
 }
 
+interface Close {
+  date: string;
+  close: number;
+}
+
 const PAGE = 1000; // rows per request (the database's limit)
 
 @Injectable()
@@ -78,7 +92,13 @@ export class PnlModel {
     private readonly quoteModel: QuoteModel,
   ) {}
 
-  async getReport(userId: string, days: number): Promise<PnlReport> {
+  // `only`: companies the history is limited to (empty = all). Totals and the
+  // per-company table always cover the whole portfolio.
+  async getReport(
+    userId: string,
+    days: number,
+    only: string[] = [],
+  ): Promise<PnlReport> {
     const period = Math.min(Math.max(Math.round(days) || 90, 7), 3650);
     const [portfolio, trades] = await Promise.all([
       this.portfolioModel.getPortfolio(userId),
@@ -111,6 +131,12 @@ export class PnlModel {
       )
       .sort((a, b) => b.totalPnl - a.totalPnl);
 
+    const chosen = only.filter((s) => symbols.includes(s));
+    const closes = await this.loadCloses(
+      chosen.length ? chosen : symbols,
+      period,
+    );
+
     const all = [...tallies.values()];
     const costSold = sum(all.map((t) => t.costSold));
     return {
@@ -130,8 +156,45 @@ export class PnlModel {
       commission: round(sum(all.map((t) => t.commission))),
       days: period,
       byCompany,
-      history: await this.getPnlHistory(trades, symbols, period),
+      historyOf: chosen,
+      history: this.getPnlHistory(
+        chosen.length
+          ? trades.filter((t) => chosen.includes(t.symbol))
+          : trades,
+        closes,
+        period,
+      ),
+      series:
+        chosen.length > 1
+          ? chosen.map((symbol) => ({
+              symbol,
+              points: this.getPnlHistory(
+                trades.filter((t) => t.symbol === symbol),
+                closes,
+                period,
+              ),
+            }))
+          : [],
     };
+  }
+
+  // Daily closes for these companies, with a little extra history so every company
+  // has a close to start from.
+  private async loadCloses(
+    symbols: string[],
+    days: number,
+  ): Promise<Map<string, Close[]>> {
+    const closes = new Map<string, Close[]>();
+    await Promise.all(
+      symbols.map(async (s) => {
+        const prices = await this.quoteModel.findHistory(s, days + 30);
+        closes.set(
+          s,
+          prices.map((p) => ({ date: p.date, close: Number(p.close) })),
+        );
+      }),
+    );
+    return closes;
   }
 
   private companyPnl(
@@ -164,33 +227,33 @@ export class PnlModel {
 
   // UML getPnlHistory(days): replays the trades day by day and values the shares held at
   // each day's closing prices. A company with no price that day keeps its last close.
-  private async getPnlHistory(
+  private getPnlHistory(
     trades: TradeRow[],
-    symbols: string[],
+    allCloses: Map<string, Close[]>,
     days: number,
-  ): Promise<PnlPoint[]> {
+  ): PnlPoint[] {
     if (!trades.length) return [];
     const since = dhakaDate(new Date(Date.now() - days * 86_400_000));
     const first = trades[0].day;
-
-    // A little extra history, so every company has a close to start from.
-    const closes = new Map<string, { date: string; close: number }[]>();
-    await Promise.all(
-      symbols.map(async (s) => {
-        const prices = await this.quoteModel.findHistory(s, days + 30);
-        closes.set(
-          s,
-          prices.map((p) => ({ date: p.date, close: Number(p.close) })),
-        );
-      }),
+    const traded = new Set(trades.map((t) => t.symbol));
+    const closes = new Map(
+      [...allCloses].filter(([symbol]) => traded.has(symbol)),
     );
+
     const dates = [...new Set([...closes.values()].flat().map((p) => p.date))]
       .filter((d) => d >= since && d >= first)
       .sort();
+    // Trades after the latest day with prices (e.g. a sale on a weekend) get a final
+    // point of their own, valued at the latest closes, so the chart ends where the
+    // totals are.
+    const lastTradeDay = trades[trades.length - 1].day;
+    if (lastTradeDay >= since && lastTradeDay > (dates[dates.length - 1] ?? ''))
+      dates.push(lastTradeDay);
 
     const holding = new Map<string, { quantity: number; cost: number }>();
     const priceAt = new Map<string, number>(); // index into closes, per company
     let realized = 0;
+    let invested = 0;
     let next = 0; // next trade to apply
     const points: PnlPoint[] = [];
 
@@ -201,6 +264,7 @@ export class PnlModel {
         if (t.side === 'buy') {
           h.quantity += t.quantity;
           h.cost += t.total;
+          invested += t.total;
         } else if (h.quantity > 0) {
           const sold = Math.min(t.quantity, h.quantity);
           h.cost -= (h.cost / h.quantity) * sold; // average cost of the shares sold
@@ -227,6 +291,7 @@ export class PnlModel {
         marketValue: round(value),
         realizedPnl: round(realized),
         unrealizedPnl: round(value - cost),
+        invested: round(invested),
       });
     }
     return points;

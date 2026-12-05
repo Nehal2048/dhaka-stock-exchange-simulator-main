@@ -62,10 +62,17 @@ export interface CompanyPnl {
 
 export interface PnlPoint {
   date: string;
-  totalCost: number;
+  totalCost: number; // cost of the shares held that day
   marketValue: number;
-  realizedPnl: number;
+  realizedPnl: number; // running total
   unrealizedPnl: number;
+  invested: number; // everything bought up to that day, incl. commission
+}
+
+// One company's own history, for comparing companies on the chart.
+export interface PnlSeries {
+  symbol: string;
+  points: PnlPoint[];
 }
 
 export interface PnlReport {
@@ -81,12 +88,20 @@ export interface PnlReport {
   commission: number;
   days: number;
   byCompany: CompanyPnl[]; // biggest total P/L first
+  historyOf: string[]; // companies the history covers (empty = all)
   history: PnlPoint[]; // oldest first
+  series: PnlSeries[]; // one per company when 2+ are chosen (else empty)
 }
 
 export const portfolioApi = {
   getPortfolio: () => portfolioRequest<Portfolio>("/portfolio"),
   getHoldings: () => portfolioRequest<Holding[]>("/portfolio/holdings"),
-  getPnl: (days = 90) =>
-    portfolioRequest<PnlReport>(`/portfolio/pnl?days=${days}`), // Feature 10
+  // Feature 10. `symbols` limits the P/L history to those companies (empty = all).
+  getPnl: (days = 90, symbols: string[] = []) =>
+    portfolioRequest<PnlReport>(
+      `/portfolio/pnl?days=${days}` +
+        (symbols.length
+          ? `&symbols=${encodeURIComponent(symbols.join(","))}`
+          : ""),
+    ),
 };
