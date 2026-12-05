@@ -9,7 +9,6 @@ import { useSearchParams } from "next/navigation";
 import { SiteHeader } from "../components/site-header";
 import { newsApi } from "../../lib/news-api";
 
-// 1. The actual news content that uses the URL search parameters
 function NewsContent() {
   const searchParams = useSearchParams();
   const query = searchParams.get("q") || "";
@@ -18,13 +17,17 @@ function NewsContent() {
   const [recentAnnouncements, setRecentAnnouncements] = useState<any[]>([]);
   const [fetchError, setFetchError] = useState(false);
   const [loading, setLoading] = useState(true);
+  
+  const [visibleNewsCount, setVisibleNewsCount] = useState(5); 
+  // State to track which announcement card is currently expanded
+  const [expandedFilingId, setExpandedFilingId] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchData() {
       setLoading(true);
       try {
         const [newsData, announcementData] = await Promise.all([
-          newsApi.search(query || "Dhaka Stock Exchange", 20),
+          newsApi.search(query || "Dhaka Stock Exchange", 50), 
           newsApi.getRecentAnnouncements(query, 20)
         ]);
         setNewsArticles(newsData);
@@ -39,6 +42,11 @@ function NewsContent() {
     }
     fetchData();
   }, [query]);
+
+  // Toggles the expansion state when a card is clicked
+  const toggleFiling = (id: string) => {
+    setExpandedFilingId(prev => (prev === id ? null : id));
+  };
 
   return (
     <div className="flex flex-1 flex-col bg-background min-h-screen">
@@ -63,10 +71,10 @@ function NewsContent() {
         </form>
 
         {loading ? (
-          <div className="text-center p-10 text-muted">Loading news data...</div>
+          <div className="text-center p-10 text-muted">Loading market data...</div>
         ) : fetchError ? (
           <div className="bg-danger-bg border border-danger-border text-danger p-4 rounded-lg">
-            Failed to load news data. Ensure your backend server is running and NEWS_API_KEY is set.
+            Failed to load data. Ensure your backend server is running and database is connected.
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -76,8 +84,8 @@ function NewsContent() {
               <h2 className="text-xl font-semibold mb-4 text-foreground border-b border-border pb-2">Market News</h2>
               {newsArticles.length > 0 ? (
                 <div className="space-y-6">
-                  {newsArticles.map((article: any, index: number) => (
-                    <article key={index} className="bg-surface border border-border rounded-lg overflow-hidden flex flex-col sm:flex-row">
+                  {newsArticles.slice(0, visibleNewsCount).map((article: any, index: number) => (
+                    <article key={article.id || index} className="bg-surface border border-border rounded-lg overflow-hidden flex flex-col sm:flex-row">
                       {article.imageUrl && (
                         <div className="sm:w-48 h-48 sm:h-auto bg-surface-muted shrink-0">
                           <img src={article.imageUrl} alt={article.title} className="w-full h-full object-cover" />
@@ -99,9 +107,20 @@ function NewsContent() {
                       </div>
                     </article>
                   ))}
+                  
+                  {newsArticles.length > visibleNewsCount && (
+                    <div className="pt-4 text-center">
+                      <button 
+                        onClick={() => setVisibleNewsCount(prev => prev + 5)}
+                        className="bg-surface-muted hover:bg-surface text-foreground border border-border px-6 py-2 rounded-md font-medium transition-colors"
+                      >
+                        View More News
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <p className="text-muted p-8 text-center border border-border rounded-lg bg-surface">No news articles found.</p>
+                <p className="text-muted p-8 text-center border border-border rounded-lg bg-surface">No market news found.</p>
               )}
             </div>
 
@@ -111,7 +130,11 @@ function NewsContent() {
               {recentAnnouncements.length > 0 ? (
                 <div className="space-y-4">
                   {recentAnnouncements.map((announcement: any) => (
-                    <div key={announcement.id} className="bg-surface border border-border rounded-lg p-4 hover:bg-surface-muted transition-colors">
+                    <div 
+                      key={announcement.id} 
+                      onClick={() => toggleFiling(announcement.id)}
+                      className="bg-surface border border-border rounded-lg p-4 hover:bg-surface-muted transition-colors cursor-pointer"
+                    >
                       <div className="flex justify-between items-center mb-2">
                         <span className="bg-primary/10 text-primary border border-primary/20 text-xs font-bold px-2 py-1 rounded">
                           {announcement.symbol}
@@ -121,7 +144,27 @@ function NewsContent() {
                         </span>
                       </div>
                       <h3 className="font-medium text-foreground text-sm mb-2">{announcement.title}</h3>
-                      <p className="text-xs text-muted line-clamp-2">{announcement.body}</p>
+                      
+                      {/* Dynamically removes the line-clamp if the ID matches the expanded state */}
+                      <p className={`text-xs text-muted ${expandedFilingId === announcement.id ? '' : 'line-clamp-2'}`}>
+                        {announcement.body}
+                      </p>
+                      
+                      {/* The DSE link ONLY renders when the card is expanded */}
+                      {expandedFilingId === announcement.id && (
+                        <div className="mt-3 pt-3 border-t border-border flex justify-between items-center">
+                          <span className="text-xs text-muted italic">Showing full announcement</span>
+                          <a 
+                            href={`https://www.dse.com.bd/company/${announcement.symbol}`} 
+                            target="_blank" 
+                            rel="noopener noreferrer" 
+                            className="text-xs text-link hover:underline"
+                            onClick={(e) => e.stopPropagation()} // Prevents the click from collapsing the card
+                          >
+                            View on DSE
+                          </a>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -137,7 +180,6 @@ function NewsContent() {
   );
 }
 
-// 2. Wrap the content in a Suspense boundary to satisfy Next.js rules
 export default function NewsPage() {
   return (
     <Suspense fallback={<div className="flex items-center justify-center min-h-screen text-muted">Loading News & Announcements...</div>}>
