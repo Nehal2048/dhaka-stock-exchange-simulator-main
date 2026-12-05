@@ -1,29 +1,66 @@
-// Feature 13: Stock Comparison and Financial Ratios · Owner: Jubair · Sprint 3
-// Backend: backend/src/controllers/compare.controller.ts (UML Company ratios + DailyQuote)
-import { request } from "./api";
+// lib/compare-api.ts · Feature 13 (Jubair)
+// Backend: backend/src/controllers/compare.controller.ts
+import { request } from './api';
+import type { PriceHistory } from './company-details-api';
 
 export interface ComparedCompany {
   symbol: string;
   name: string;
   sector: string;
   category: string;
+  marginable: boolean;
+  sessionDate: string | null;
   ltp: number | null;
+  open: number | null;
+  close: number | null;
+  ycp: number | null;
+  high: number | null;
+  low: number | null;
+  volume: number | null;
+  value: number | null;
+  trades: number | null;
+  change: number | null;
   changePct: number | null;
-  periodReturnPct: number | null;
-  avgVolume: number | null;
+  week52High: number | null;
+  week52Low: number | null;
   eps: number;
-  navPerShare: number;
   peRatio: number | null;
   pbRatio: number | null;
-  dividendYield: number | null;
+  navPerShare: number;
+  faceValue: number;
   marketCapMn: number | null;
-  history: { date: string; close: number; volume: number }[];
+  paidUpCapitalMn: number;
+  sharesOutstandingMn: number;
+  lastDividendPct: number;
+  dividendYieldPct: number | null;
+  periodReturnPct: number | null;
+  avgDailyVolume: number | null;
+  history: PriceHistory[];
 }
 
-export const compareApi = {
-  // 2 to 4 symbols, e.g. compare(["GP", "BATBC"], 365)
-  compare: (symbols: string[], days = 365) =>
-    request<ComparedCompany[]>(
-      `/compare?symbols=${encodeURIComponent(symbols.join(","))}&days=${days}`,
-    ),
-};
+export interface ComparisonResult {
+  days: number;
+  companies: ComparedCompany[];
+}
+
+export interface CompanyOption {
+  symbol: string;
+  name: string;
+  sector: string;
+}
+
+export function compareCompanies(
+  symbols: string[],
+  days = 365,
+): Promise<ComparisonResult> {
+  const query = encodeURIComponent(symbols.join(','));
+  return request<ComparisonResult>(`/compare?symbols=${query}&days=${days}`);
+}
+
+// Reads Tahmid's GET /api/companies directory to populate the stock picker.
+export async function getSelectableCompanies(): Promise<CompanyOption[]> {
+  const res = await request<CompanyOption[] | { companies: CompanyOption[] }>(
+    '/companies',
+  );
+  return Array.isArray(res) ? res : (res.companies ?? []);
+}
