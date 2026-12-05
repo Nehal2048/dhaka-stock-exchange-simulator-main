@@ -30,29 +30,34 @@ export function CompanyAnnouncements({ symbol }: { symbol: string }) {
 
   return (
     <section className="rounded-xl border border-border bg-surface p-5 sm:p-6">
-      <h2 className="mb-4 text-lg font-semibold text-foreground">Announcements</h2>
+      <div className="mb-4 flex items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold text-foreground">Announcements</h2>
+        {!loading && !error && announcements.length > 0 && (
+          <span className="text-xs text-muted">
+            {announcements.length} · newest first
+          </span>
+        )}
+      </div>
       {loading ? (
         <p className="text-muted text-sm">Loading announcements...</p>
       ) : error ? (
         <p className="text-danger text-sm">Failed to load announcements.</p>
       ) : announcements.length > 0 ? (
-        <ul className="space-y-4">
+        // Fixed height with its own scrollbar, so a long list doesn't stretch the page.
+        <ul
+          tabIndex={0}
+          aria-label={`${symbol} announcements`}
+          className="max-h-[28rem] space-y-4 overflow-y-auto overscroll-contain rounded-lg pr-3 outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        >
           {announcements.map((a) => (
             <li key={a.id} className="border-b border-border pb-4 last:border-0 last:pb-0">
               <div className="text-xs text-muted mb-1">
                 {new Date(a.publishedOn).toLocaleDateString()}
               </div>
               <h3 className="font-medium text-foreground mb-1">{a.title}</h3>
-              <p className="text-sm text-muted">{a.body}</p>
-              {/* Overrides the database sourceUrl to guarantee a direct route to the official DSE profile */}
-              <a 
-                href={`https://www.dse.com.bd/company/${symbol}`} 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                className="text-sm text-link hover:underline mt-2 inline-block"
-              >
-                View on official DSE website
-              </a>
+              <p className="text-sm text-muted break-words">
+                <LinkedText text={a.body} />
+              </p>
             </li>
           ))}
         </ul>
@@ -61,4 +66,31 @@ export function CompanyAnnouncements({ symbol }: { symbol: string }) {
       )}
     </section>
   );
+}
+
+// Web addresses written in an announcement (http://…, https://… or www.…).
+const URL_PATTERN = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
+
+// Shows the text with any web address in it as a clickable link (opens in a new tab).
+function LinkedText({ text }: { text: string }) {
+  return text.split(URL_PATTERN).map((part, i) => {
+    if (i % 2 === 0) return part; // plain text between links
+    // Sentence punctuation right after an address isn't part of it.
+    const url = part.replace(/[.,;:!?)\]]+$/, "");
+    const rest = part.slice(url.length);
+    const href = url.toLowerCase().startsWith("www.") ? `https://${url}` : url;
+    return (
+      <span key={i}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-link underline-offset-2 hover:underline"
+        >
+          {url}
+        </a>
+        {rest}
+      </span>
+    );
+  });
 }
