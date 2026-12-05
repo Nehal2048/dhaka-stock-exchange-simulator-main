@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { commentsApi, Comment } from "../../lib/comments-api";
+import { api } from "../../lib/api"; // Added to fetch the user's role
 
 export function CompanyComments({ symbol }: { symbol: string }) {
   const [comments, setComments] = useState<Comment[]>([]);
@@ -13,8 +14,16 @@ export function CompanyComments({ symbol }: { symbol: string }) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false); // New state to track admin status
 
-  // Load existing comments when the component mounts
+  // Check if the current user is an admin on component mount
+  useEffect(() => {
+    api.me()
+      .then((user) => setIsAdmin(user.role === "admin"))
+      .catch(() => setIsAdmin(false)); // Fails silently if the user is not logged in
+  }, []);
+
+  // Load existing comments
   useEffect(() => {
     async function fetchComments() {
       try {
@@ -38,9 +47,8 @@ export function CompanyComments({ symbol }: { symbol: string }) {
     setError("");
     try {
       const postedComment = await commentsApi.create(symbol, newComment);
-      // Add the new comment to the top of the list without refreshing the page
       setComments([postedComment, ...comments]);
-      setNewComment(""); // Clear the input field
+      setNewComment(""); 
     } catch (err: any) {
       setError(err.message || "You must be logged in to post a comment.");
     } finally {
@@ -48,12 +56,11 @@ export function CompanyComments({ symbol }: { symbol: string }) {
     }
   };
 
-  // Handle deleting your own comment
+  // Handle deleting a comment
   const handleDelete = async (id: number) => {
     if (!confirm("Are you sure you want to delete this comment?")) return;
     try {
       await commentsApi.delete(id);
-      // Remove it from the UI
       setComments(comments.filter(c => c.id !== id));
     } catch (err: any) {
       alert(err.message || "Failed to delete comment");
@@ -64,10 +71,8 @@ export function CompanyComments({ symbol }: { symbol: string }) {
     <section className="rounded-xl border border-border bg-surface p-5 sm:p-6">
       <h2 className="mb-4 text-lg font-semibold text-foreground">Discussion Board</h2>
       
-      {/* Error Message Display */}
       {error && <div className="mb-4 p-3 bg-danger-bg text-danger text-sm rounded border border-danger-border">{error}</div>}
 
-      {/* Submission Form */}
       <form onSubmit={handleSubmit} className="mb-6">
         <textarea
           value={newComment}
@@ -87,7 +92,6 @@ export function CompanyComments({ symbol }: { symbol: string }) {
         </div>
       </form>
 
-      {/* Comment Feed */}
       {loading ? (
         <p className="text-muted text-sm text-center py-4">Loading discussion...</p>
       ) : comments.length > 0 ? (
@@ -105,8 +109,8 @@ export function CompanyComments({ symbol }: { symbol: string }) {
                   )}
                 </div>
                 
-                {/* Edit/Delete options for the author */}
-                {comment.mine && (
+                {/* The crucial fix: Admins now see this button for EVERY comment */}
+                {(comment.mine || isAdmin) && (
                   <button 
                     onClick={() => handleDelete(comment.id)}
                     className="text-danger hover:underline text-xs"
@@ -127,4 +131,3 @@ export function CompanyComments({ symbol }: { symbol: string }) {
     </section>
   );
 }
-
