@@ -1,80 +1,166 @@
 // Feature 18: Price Alerts and Market Notifications · Owner: Tahmid · Sprint 3
-// UML: PriceAlert (User *-- PriceAlert --* Company) · Table: price_alerts
-// Latest prices come from QuoteModel.getLatestPrice (Jubair's quote.model.ts): inject it
-// and call it, don't copy it.
-// PLACEHOLDER: replace each "not implemented" body.
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { supabase } from '../config';
+import { QuoteModel } from './quote.model';
 
-// One alert: "tell me when GP goes above 300".
 export interface PriceAlert {
   id: number;
   symbol: string;
-  name: string | null; // company name
-  targetPrice: number; // UML targetPrice
-  direction: string; // UML direction: 'above' or 'below'
-  triggered: boolean; // UML triggered
-  triggeredAt: string | null; // UML triggeredAt
-  read: boolean; // UML read
+  name: string | null;
+  targetPrice: number;
+  direction: string;
+  triggered: boolean;
+  triggeredAt: string | null;
+  read: boolean;
   createdAt: string;
-  lastPrice: number | null; // latest closing price
+  lastPrice: number | null;
 }
 
 @Injectable()
 export class PriceAlertModel {
-  // TODO: the user's alerts, newest first, with name and latest price.
-  // Call checkAll(userId) first so an alert whose price already crossed shows as triggered.
+  // Inject the QuoteModel to fetch the latest prices
+  constructor(private readonly quoteModel: QuoteModel) {}
+
   async findByUser(userId: string): Promise<PriceAlert[]> {
-    throw new NotImplementedException(
-      'Price alerts are not built yet (Feature 18)',
+    // 1. Check for any newly triggered alerts first
+    await this.checkAll(userId);
+
+    // 2. Fetch the alerts with company names
+    const { data, error } = await supabase()
+      .from('price_alerts')
+      .select('*, companies(name)')
+      .eq('user_id', userId)
+      .order('triggered_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false });
+
+    if (error) throw new InternalServerErrorException('Failed to fetch alerts');
+
+    // 3. Attach the latest price for each alert
+    return Promise.all(
+      data.map(async (item: any) => {
+        const latestPrice = await this.quoteModel.getLatestPrice(item.symbol);
+        return {
+          id: item.id,
+          symbol: item.symbol,
+          name: item.companies?.name || null,
+          targetPrice: Number(item.target_price),
+          direction: item.direction,
+          triggered: item.triggered,
+          triggeredAt: item.triggered_at,
+          read: item.read,
+          createdAt: item.created_at,
+          lastPrice: latestPrice,
+        };
+      }),
     );
   }
 
-  // TODO: insert (user_id, symbol, target_price, direction).
-  async create(
-    userId: string,
-    symbol: string,
-    targetPrice: number,
-    direction: string,
-  ): Promise<PriceAlert> {
-    throw new NotImplementedException(
-      'Price alerts are not built yet (Feature 18)',
-    );
+  async create(userId: string, symbol: string, targetPrice: number, direction: string): Promise<PriceAlert> {
+    const { data, error } = await supabase()
+      .from('price_alerts')
+      .insert([{ user_id: userId, symbol, target_price: targetPrice, direction }])
+      .select('*, companies(name)')
+      .single();
+
+    if (error) {
+      if (error.code === '23503') throw new NotFoundException(`Company ${symbol} not found`);
+      throw new InternalServerErrorException('Failed to create alert');
+    }
+    
+    // Instantly run the price checker for this user to trigger the alert immediately if the condition is already met
+    await this.checkAll(userId);
+
+    const latestPrice = await this.quoteModel.getLatestPrice(symbol);
+    
+    // Evaluate locally so the returned object accurately reflects if it just triggered
+    const isTriggered = latestPrice !== null && this.check({ targetPrice, direction }, latestPrice);
+
+    return {
+      id: data.id,
+      symbol: data.symbol,
+      name: data.companies?.name || null,
+      targetPrice: Number(data.target_price),
+      direction: data.direction,
+      triggered: isTriggered,
+      triggeredAt: isTriggered ? new Date().toISOString() : data.triggered_at,
+      read: data.read,
+      createdAt: data.created_at,
+      lastPrice: latestPrice,
+    };
   }
+
 
   async delete(userId: string, id: number): Promise<void> {
-    throw new NotImplementedException(
-      'Price alerts are not built yet (Feature 18)',
-    );
+    const { data: existing } = await supabase().from('price_alerts').select('user_id').eq('id', id).single();
+    if (!existing) throw new NotFoundException('Alert not found');
+    if (existing.user_id !== userId) throw new UnauthorizedException('Unauthorized to delete this alert');
+
+    const { error } = await supabase().from('price_alerts').delete().eq('id', id);
+    if (error) throw new InternalServerErrorException('Failed to delete alert');
   }
 
-  // UML markRead(): the user has seen this triggered alert.
   async markRead(userId: string, id: number): Promise<void> {
-    throw new NotImplementedException(
-      'Price alerts are not built yet (Feature 18)',
-    );
+    const { data: existing } = await supabase().from('price_alerts').select('user_id').eq('id', id).single();
+    if (!existing) throw new NotFoundException('Alert not found');
+    if (existing.user_id !== userId) throw new UnauthorizedException('Unauthorized to modify this alert');
+
+    const { error } = await supabase().from('price_alerts').update({ read: true }).eq('id', id);
+    if (error) throw new InternalServerErrorException('Failed to mark alert as read');
   }
 
-  // Triggered alerts the user hasn't read yet (badge on the bell in the site header).
   async countUnread(userId: string): Promise<number> {
-    throw new NotImplementedException(
-      'Price alerts are not built yet (Feature 18)',
-    );
+    const { count, error } = await supabase()
+      .from('price_alerts')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('triggered', true)
+      .eq('read', false);
+
+    if (error) throw new InternalServerErrorException('Failed to count unread alerts');
+    return count || 0;
   }
 
-  // UML check(price): true when `price` has reached the target in the alert's direction
-  // (above: price >= target, below: price <= target).
   check(alert: Pick<PriceAlert, 'targetPrice' | 'direction'>, price: number): boolean {
-    throw new NotImplementedException(
-      'Price alerts are not built yet (Feature 18)',
-    );
+    if (alert.direction === 'above') return price >= alert.targetPrice;
+    if (alert.direction === 'below') return price <= alert.targetPrice;
+    return false;
   }
 
-  // Marks every untriggered alert whose latest price passes check() as triggered (sets
-  // triggered_at) and returns how many it triggered. Only that user's alerts when userId
-  // is given. Feature 7 (Nehal, market-sync.model.ts) calls checkAll() after every sync.
   async checkAll(userId?: string): Promise<number> {
-    throw new NotImplementedException(
-      'Price alerts are not built yet (Feature 18)',
-    );
+    // 1. Fetch untriggered alerts
+    let query = supabase().from('price_alerts').select('id, symbol, target_price, direction').eq('triggered', false);
+    if (userId) query = query.eq('user_id', userId);
+    
+    const { data: untriggered, error } = await query;
+    if (error) throw new InternalServerErrorException('Failed to fetch untriggered alerts');
+    if (!untriggered || untriggered.length === 0) return 0;
+
+    let triggerCount = 0;
+
+    // 2. Check each one against the latest price
+    for (const alert of untriggered) {
+      const currentPrice = await this.quoteModel.getLatestPrice(alert.symbol);
+      if (currentPrice === null) continue;
+
+      const isTriggered = this.check(
+        { targetPrice: Number(alert.target_price), direction: alert.direction },
+        currentPrice
+      );
+
+      // 3. Update the database if it crossed the threshold
+      if (isTriggered) {
+        await supabase()
+          .from('price_alerts')
+          .update({
+            triggered: true,
+            triggered_at: new Date().toISOString(),
+            read: false
+          })
+          .eq('id', alert.id);
+        triggerCount++;
+      }
+    }
+
+    return triggerCount;
   }
 }
