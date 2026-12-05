@@ -1,9 +1,9 @@
-"use client";
-
 // Feature 14: Market News and Company Announcements · Owner: Tahmid · Sprint 2
 // API calls: lib/news-api.ts (newsApi.getAnnouncements) · UML Company *-- Announcement.
 // This company's announcements, shown on its page (already placed in company-details.tsx).
 // Build the feature inside this component so the company page file doesn't need editing.
+
+"use client";
 
 import { useEffect, useState } from "react";
 import { newsApi, Announcement } from "../../lib/news-api";
@@ -44,16 +44,15 @@ export function CompanyAnnouncements({ symbol }: { symbol: string }) {
               </div>
               <h3 className="font-medium text-foreground mb-1">{a.title}</h3>
               <p className="text-sm text-muted">{a.body}</p>
-              {a.sourceUrl && (
-                <a 
-                  href={a.sourceUrl} 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="text-sm text-link hover:underline mt-2 inline-block"
-                >
-                  Read original source
-                </a>
-              )}
+              {/* Overrides the database sourceUrl to guarantee a direct route to the official DSE profile */}
+              <a 
+                href={`https://www.dse.com.bd/company/${symbol}`} 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="text-sm text-link hover:underline mt-2 inline-block"
+              >
+                View on official DSE website
+              </a>
             </li>
           ))}
         </ul>
