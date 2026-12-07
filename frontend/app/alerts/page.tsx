@@ -4,8 +4,8 @@
 // site header (app/components/notification-bell.tsx) links here, and each company page has
 // a form to create an alert (app/components/company-price-alert.tsx).
 import type { Metadata } from "next";
-import { ComingSoon } from "../components/coming-soon";
 import { SiteHeader } from "../components/site-header";
+import { AlertsList } from "./alerts-list";
 
 export const metadata: Metadata = { title: "Price alerts · DSE Simulator" };
 
@@ -18,11 +18,9 @@ export default function AlertsPage() {
         <p className="mb-6 mt-1 text-sm text-muted">
           Get notified when a company reaches your target price.
         </p>
-        <ComingSoon
-          feature="Price alerts and notifications"
-          owner="Tahmid"
-          sprint={3}
-        />
+        
+        {/* The new interactive client component */}
+        <AlertsList />
       </main>
     </div>
   );
