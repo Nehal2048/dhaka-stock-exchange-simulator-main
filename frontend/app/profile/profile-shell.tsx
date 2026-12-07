@@ -22,6 +22,8 @@ const links = [
   ["/wallet", "Virtual wallet"],
   ["/portfolio", "Portfolio"], // Feature 8 · Nehal
   ["/portfolio/pnl", "P/L analysis"], // Feature 10 · Nehal
+  ["/portfolio/summary", "Account summary"], // Feature 11 · Jubair
+  ["/portfolio/import", "Import"], // Feature 15 · Nehal
   ["/trades", "Trades"],
   ["/ledger", "Ledger"], // Feature 9 · Toha
   ["/profile/edit", "Edit profile"],

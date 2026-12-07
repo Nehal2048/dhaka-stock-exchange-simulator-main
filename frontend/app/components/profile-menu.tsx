@@ -8,8 +8,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, token, type User } from "@/lib/api";
 import { ThemeToggle } from "./theme-toggle";
 
-// Admin pages, shown only to admins. Feature 17 (Admin dashboard) adds its links here.
+// Admin pages, shown only to admins.
 const adminLinks = [
+  { href: "/admin", label: "Admin dashboard" }, // Feature 17 · Toha
   { href: "/admin/sync", label: "Market data sync" }, // Feature 7 · Nehal
 ];
 

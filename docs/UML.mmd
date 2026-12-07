@@ -118,6 +118,7 @@ classDiagram
         + marginableEquity()  decimal
         + returnPct()  decimal
         + getPnlHistory(days: int)  PnlPoint[]
+        + debtRatio()  decimal
     }
 
     class PnlPoint {
@@ -214,6 +215,11 @@ classDiagram
         - averageCost: decimal
     }
 
+    class SimulatorSettings {
+        + startingCapital: decimal = 100000
+        + update(startingCapital: decimal) SimulatorSettings
+    }
+
     class LeaderboardEntry {
         + rank: int
         + returnPct: decimal
@@ -256,6 +262,9 @@ classDiagram
     Portfolio ..> PnlPoint : calculates
     LeaderboardEntry "1" --> "1" User : rank
     LeaderboardEntry ..> Portfolio : ranked by
+    %% F17
+    User ..> SimulatorSettings : admin configures
+    SimulatorSettings ..> Wallet : starting capital
     %% F12 / F18
     User "1" *-- "0..*" WatchListItem
     WatchListItem "0..*" --* "1" Company

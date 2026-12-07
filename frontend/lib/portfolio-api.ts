@@ -29,7 +29,8 @@ export interface Portfolio {
 }
 
 // Portfolio data uses the wallet's MFA check, so it raises the same step-up event.
-async function portfolioRequest<T>(path: string): Promise<T> {
+// Also used by Feature 11 (lib/account-summary-api.ts), which shares the MFA check.
+export async function portfolioRequest<T>(path: string): Promise<T> {
   try {
     return await profileRequest<T>(path);
   } catch (error) {
