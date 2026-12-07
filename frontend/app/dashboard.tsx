@@ -17,7 +17,10 @@ import { SiteHeader } from "./components/site-header";
 export function Dashboard() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
+  // Runs again whenever the dashboard is shown (Next keeps this page's state while you
+  // visit /login), so a fresh login is always picked up.
   useEffect(() => {
     if (!token.get()) {
       router.replace("/login");
@@ -25,12 +28,18 @@ export function Dashboard() {
     }
     api
       .me()
-      .then(setUser)
+      .then((me) => {
+        setUser(me);
+        setError(null);
+      })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 401) {
           token.clear();
           router.replace("/login");
-        }
+        } else
+          setError(
+            err instanceof Error ? err.message : "Couldn't load your account",
+          );
       });
   }, [router]);
 
@@ -44,11 +53,25 @@ export function Dashboard() {
             Today&apos;s market, your shares and the stocks you follow.
           </p>
         </div>
-        <DashboardMarketOverview />
-        <div className="grid gap-6 lg:grid-cols-2">
-          <DashboardHoldings />
-          <DashboardWatchlist />
-        </div>
+        {/* The sections load only once the login is confirmed, and start fresh for each
+            signed-in user (key), so none keeps a "Please log in" from before the login. */}
+        {user ? (
+          <div key={user.id} className="space-y-6">
+            <DashboardMarketOverview />
+            <div className="grid gap-6 lg:grid-cols-2">
+              <DashboardHoldings />
+              <DashboardWatchlist />
+            </div>
+          </div>
+        ) : error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        ) : (
+          <p role="status" className="text-sm text-muted">
+            Loading your dashboard…
+          </p>
+        )}
       </main>
     </div>
   );
