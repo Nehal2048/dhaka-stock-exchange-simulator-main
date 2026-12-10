@@ -1,24 +1,40 @@
-// Feature 11: Portfolio Equity and Account Summary · Owner: Jubair · Sprint 4
-// Backend: backend/src/controllers/account-summary.controller.ts (UML Portfolio + Wallet)
-import { portfolioRequest } from "./portfolio-api";
+// lib/account-summary-api.ts · Feature 11 (Jubair)
+// Backend: backend/src/controllers/account-summary.controller.ts
+import { portfolioRequest } from './portfolio-api';
 
-export interface AccountSummary {
-  totalEquity: number;
+export interface SummaryHoldingRow {
+  symbol: string;
+  name: string;
+  quantity: number;
   marketValue: number;
   totalCost: number;
-  ledgerBalance: number;
-  availableBalance: number;
-  reservedBalance: number;
-  purchasePower: number;
-  marginableEquity: number;
-  debt: number;
-  debtRatio: number;
-  holdingsCount: number;
-  cashPct: number;
-  asOf: string | null;
+  unrealizedPnl: number;
+  marginable: boolean;
+  weightPct: number;
 }
 
-export const accountSummaryApi = {
-  // Uses the portfolio's request helper, so the wallet's authenticator check works the same.
-  get: () => portfolioRequest<AccountSummary>("/portfolio/summary"),
-};
+export interface AccountSummary {
+  ledgerBalance: number;
+  availableBalance: number;
+  purchasePower: number;
+  totalEquity: number;
+  marginableEquity: number;
+  nonMarginableMarketValue: number;
+  marginableMarketValue: number;
+  totalMarketValue: number;
+  totalCost: number;
+  debt: number;
+  debtRatio: number;
+  unrealizedPnl: number;
+  realizedPnl: number;
+  returnPct: number;
+  holdingsCount: number;
+  marginableCount: number;
+  nonMarginableCount: number;
+  holdings: SummaryHoldingRow[];
+}
+
+// Match the exact route in account-summary.controller.ts
+export function getAccountSummary(): Promise<AccountSummary> {
+  return portfolioRequest<AccountSummary>('/portfolio/summary');
+}
