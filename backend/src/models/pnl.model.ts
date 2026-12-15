@@ -297,9 +297,10 @@ export class PnlModel {
     return points;
   }
 
-  // Every trade of the user, oldest first.
+  // Every trade of the user, oldest first. Shares brought in by a portfolio import
+  // (Feature 15) count as bought at their statement cost on the import day.
   private async findTrades(userId: string): Promise<TradeRow[]> {
-    const rows: TradeRow[] = [];
+    const rows: TradeRow[] = await this.importedAsTrades(userId);
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase()
         .from('trades')
@@ -324,8 +325,36 @@ export class PnlModel {
           realizedPnl: Number(t.realized_pnl ?? 0),
           day: dhakaDate(new Date(t.created_at)),
         });
-      if (data.length < PAGE) return rows;
+      if (data.length < PAGE)
+        return rows.sort((a, b) => a.day.localeCompare(b.day)); // stable: imports first
     }
+  }
+
+  // The confirmed import's holdings, as buys on the day it was confirmed.
+  private async importedAsTrades(userId: string): Promise<TradeRow[]> {
+    const { data, error } = await supabase()
+      .from('portfolio_imports')
+      .select('confirmed_at, imported_holdings(symbol,quantity,average_cost)')
+      .eq('user_id', userId)
+      .eq('status', 'confirmed');
+    if (error || !data) return []; // e.g. before the Sprint 4 tables exist
+    return data.flatMap((imp) =>
+      (
+        (imp.imported_holdings ?? []) as {
+          symbol: string;
+          quantity: number;
+          average_cost: number;
+        }[]
+      ).map((h) => ({
+        symbol: h.symbol,
+        side: 'buy' as const,
+        quantity: Number(h.quantity),
+        fee: 0,
+        total: round(Number(h.quantity) * Number(h.average_cost)),
+        realizedPnl: 0,
+        day: dhakaDate(new Date(imp.confirmed_at as string)),
+      })),
+    );
   }
 
   // Names of companies the user no longer holds.

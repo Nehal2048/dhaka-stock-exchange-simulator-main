@@ -140,6 +140,22 @@ export async function fetchMarketSummaries(): Promise<DseMarketDay[]> {
     }));
 }
 
+// Every trading code DSE lists (about 630), from its companies page. Kept for 12 hours.
+// Used by the statement reader (Feature 15) to tell trading codes from ordinary words.
+let listed: { codes: Set<string>; at: number } | null = null;
+export async function fetchListedSymbols(): Promise<Set<string>> {
+  if (listed && Date.now() - listed.at < 12 * 3_600_000) return listed.codes;
+  const data = await getPageData('/companies');
+  if (!data) throw new Error('Company list not found on the DSE website');
+  const codes = new Set(
+    [...data.matchAll(/\{"code":"([^"]+)","name":/g)].map((m) => m[1]),
+  );
+  if (codes.size < 100)
+    throw new Error('Company list not found on the DSE website');
+  listed = { codes, at: Date.now() };
+  return codes;
+}
+
 // Trading codes on DSE's list of marginable securities.
 export async function fetchMarginableSymbols(): Promise<Set<string>> {
   const data = await getPageData('/marginable-securities');

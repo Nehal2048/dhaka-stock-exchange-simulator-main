@@ -254,6 +254,34 @@ export class MarketSyncModel implements OnModuleInit, OnModuleDestroy {
     return this.getSchedule();
   }
 
+  // Adds these DSE companies (company data, a year of prices, announcements) right away,
+  // outside the sync log. Codes DSE doesn't list as a company are skipped. Returns the
+  // codes that were added. Used by Feature 15 when an imported statement holds a company
+  // the app doesn't track yet.
+  async addCompanies(symbols: string[]): Promise<string[]> {
+    const totals: RunTotals = {
+      sessionDate: null,
+      quotesUpdated: 0,
+      summariesUpdated: 0,
+      companiesUpdated: 0,
+      announcementsAdded: 0,
+      newsAdded: 0,
+      warnings: [],
+      steps: 0,
+    };
+    const marginable = await fetchMarginableSymbols().catch(() => null);
+    const added: string[] = [];
+    for (const symbol of symbols.filter((s) => TRADING_CODE.test(s))) {
+      const before = totals.companiesUpdated;
+      await this.step(totals, symbol, () =>
+        this.syncCompany(symbol, true, [], marginable, totals),
+      );
+      if (totals.companiesUpdated > before) added.push(symbol);
+      await pause(PAGE_PAUSE_MS);
+    }
+    return added;
+  }
+
   // ---- One run --------------------------------------------------------------------------
 
   private async execute(id: number, parts: string[], addSymbols: string[]) {

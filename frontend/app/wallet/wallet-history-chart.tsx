@@ -15,41 +15,7 @@ import {
   ledgerGeometry,
   ledgerTimestamp,
 } from "./wallet-chart-presentation";
-import { getThemeChoice, setThemeChoice, subscribeToTheme } from "@/lib/theme";
 import "./wallet-history-chart.css";
-
-function WalletThemeSelector() {
-  const theme = useSyncExternalStore(
-    subscribeToTheme,
-    getThemeChoice,
-    () => "system",
-  );
-  return (
-    <div className="cash-chart-period" role="group" aria-label="Wallet theme">
-      {(["light", "dark", "system"] as const).map((choice) => (
-        <button
-          key={choice}
-          type="button"
-          className="cash-range-button"
-          aria-pressed={theme === choice}
-          onClick={() => setThemeChoice(choice)}
-        >
-          {choice === "light" ? (
-            <>
-              <span aria-hidden="true">☀ </span>Light
-            </>
-          ) : choice === "dark" ? (
-            <>
-              <span aria-hidden="true">☾ </span>Dark
-            </>
-          ) : (
-            "System"
-          )}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function eventName(type: string) {
   switch (type) {
@@ -176,7 +142,6 @@ export function WalletHistoryChart({
           <h2 className="chart-title">Capital, through time.</h2>
           <p className="text-sm text-muted">Historical ledger cash</p>
         </div>
-        <WalletThemeSelector />
       </div>
       <div className="cash-toolbar">
         <div role="group" aria-label="Chart view" className="cash-chart-period">
