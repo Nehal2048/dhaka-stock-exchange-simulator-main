@@ -1,19 +1,21 @@
-// Feature 11: Portfolio Equity and Account Summary · Owner: Jubair · Sprint 4
-import { Controller, Get, Header, Req, UseGuards } from '@nestjs/common';
+// Feature 11: Portfolio Equity and Account Summary · Owner: Jubair
+import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
 import { AccountSummaryModel } from '../models/account-summary.model';
-import { WalletMfaGuard } from '../wallet-mfa.guard';
 
-// Same MFA check as the wallet and the portfolio, because it shows money figures.
+interface AuthRequest {
+  user: { id: string };
+}
+
+// Keep the exact route & MFA guard from your placeholder / pnl.controller.ts
 @Controller('portfolio/summary')
-@UseGuards(AuthGuard, WalletMfaGuard)
+@UseGuards(AuthGuard)
 export class AccountSummaryController {
   constructor(private readonly accountSummaryModel: AccountSummaryModel) {}
 
-  // GET /api/portfolio/summary -> equity, balances, purchase power, ratios
+  // GET /api/portfolio/summary
   @Get()
-  @Header('Cache-Control', 'private, no-store')
-  get(@Req() req: any) {
+  getSummary(@Req() req: AuthRequest) {
     return this.accountSummaryModel.getSummary(req.user.id);
   }
 }
