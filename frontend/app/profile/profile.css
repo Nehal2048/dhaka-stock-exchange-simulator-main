@@ -5,7 +5,7 @@
   classes in the components don't already cover lives here.
 */
 
-/* Wallet summary and workspace grids */
+/* Wallet summary */
 .dse-account .wallet-summary-card {
   min-width: 0;
 }
@@ -14,50 +14,7 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.dse-account .wallet-workspace {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: 20px;
-  align-items: stretch;
-}
-.dse-account .wallet-workspace > section {
-  min-width: 0;
-}
-@media (min-width: 768px) {
-  .dse-account .wallet-summary {
-    grid-template-columns: 1.2fr 1fr 1fr;
-  }
-}
-@media (max-width: 767px) {
-  .dse-account .wallet-workspace {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-}
-.dse-account .wallet-performance {
-  display: flex;
-  flex-direction: column;
-}
-.dse-account .wallet-performance > p {
-  text-align: center;
-  max-width: 340px;
-  margin-left: auto;
-  margin-right: auto;
-}
-.dse-account .wallet-empty-mark {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin: 28px auto 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface-muted);
-  color: var(--muted);
-  font-size: 22px;
-}
-
-/* Segmented period picker, same look as the company page's range buttons */
+/* Wallet cash history period picker */
 .dse-account .wallet-period {
   padding: 2px;
   border: 1px solid var(--border-strong);

@@ -25,9 +25,12 @@ fs.mkdirSync(out, { recursive: true });
             reducedMotion: "reduce",
           });
           await context.addInitScript((theme) => {
-            localStorage.setItem("dse.theme", theme);
-            localStorage.setItem("dse.accessToken", "synthetic-access");
-            localStorage.setItem("dse.refreshToken", "synthetic-refresh");
+            if (!sessionStorage.getItem("logout-fixture-initialized")) {
+              sessionStorage.setItem("logout-fixture-initialized", "yes");
+              localStorage.setItem("dse.theme", theme);
+              localStorage.setItem("dse.accessToken", "synthetic-access");
+              localStorage.setItem("dse.refreshToken", "synthetic-refresh");
+            }
           }, theme);
           const page = await context.newPage();
           if (mode === "timeout") await page.clock.install();
@@ -38,6 +41,7 @@ fs.mkdirSync(out, { recursive: true });
           await page.route("**/*", async (route) => {
             const req = route.request(),
               url = new URL(req.url());
+            if (url.origin === origin) return route.continue();
             if (url.pathname.startsWith("/api/")) {
               const json = (body, status = 200) =>
                 route.fulfill({
@@ -55,7 +59,8 @@ fs.mkdirSync(out, { recursive: true });
                     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
                   },
                 });
-              if (url.pathname === "/api/profile")
+              if (url.pathname === "/api/alerts/unread") return json({ count: 0 });
+              if (["/api/profile", "/api/auth/me"].includes(url.pathname))
                 return json({
                   id: "11111111-1111-4111-8111-111111111111",
                   name: "Logout Review",
@@ -89,7 +94,7 @@ fs.mkdirSync(out, { recursive: true });
                   201,
                 );
               }
-              throw new Error("Unexpected API route in isolated logout test");
+              throw new Error(`Unexpected API route in isolated logout test: ${req.method()} ${url.pathname}`);
             }
             if (url.origin !== origin) return route.abort();
             return route.continue();
@@ -98,10 +103,12 @@ fs.mkdirSync(out, { recursive: true });
           await page
             .getByRole("button", { name: "Save profile", exact: true })
             .waitFor();
+          await page.getByRole("button", { name: "Account menu" }).click();
           await page
             .getByRole("button", { name: "Log out", exact: true })
             .click();
-          await page.waitForURL(origin + "/login");
+          await page.waitForURL(origin + "/");
+          await page.getByRole("link", { name: "Log in to browse", exact: true }).click();
           if (mode === "timeout") {
             for (let i = 0; !held && i < 100; i++)
               await new Promise((r) => setTimeout(r, 10));

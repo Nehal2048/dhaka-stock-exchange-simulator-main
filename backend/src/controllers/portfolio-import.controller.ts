@@ -14,6 +14,7 @@ import {
   Req,
   UploadedFile,
   UseGuards,
+  UseFilters,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -30,6 +31,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { AuthGuard } from '../auth.guard';
+import { WalletDataHttpFilter } from '../wallet-data-http.filter';
 import { PortfolioImportModel } from '../models/portfolio-import.model';
 import { STATEMENT_TYPES } from '../models/statement-reader';
 import { WalletMfaGuard } from '../wallet-mfa.guard';
@@ -116,6 +118,7 @@ export class PortfolioImportController {
 
   // POST /api/portfolio/import/3/confirm -> holdings created, wallet set
   @Post(':id/confirm')
+  @UseFilters(WalletDataHttpFilter)
   confirm(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.portfolioImportModel.confirm(req.user.id, id);
   }

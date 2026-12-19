@@ -66,10 +66,10 @@ test('exact positive cents and upper bound are enforced before calling database'
   ])
     await assert.rejects(
       new WalletModel().deposit(owner, amount, 'request-key'),
-      { status: 400 },
+      { code: 'invalidInput' },
     );
   await assert.rejects(new WalletModel().deposit(owner, '1', ''), {
-    status: 400,
+    code: 'invalidInput',
   });
 });
 test('deposit and withdrawal use only five approved RPC fields, null note and exact signed result', async () => {
@@ -108,16 +108,16 @@ test('repeated/concurrent requests keep same key and return original RPC result'
   // Database duplicate prevention was tested in the disposable PostgreSQL suite;
   // this mock verifies caller behavior only, not a new concurrency proof.
 });
-test('insufficient funds, key mismatch and missing wallet have controlled status codes', async () => {
-  for (const [error, status] of [
-    [{ code: '23514', message: 'Insufficient available funds' }, 400],
-    [{ code: '22023', message: 'private SQL detail' }, 409],
-    [{ code: 'P0002', message: 'private SQL detail' }, 404],
+test('insufficient funds, key mismatch and missing wallet have controlled domain codes', async () => {
+  for (const [error, failure] of [
+    [{ code: '23514', message: 'Insufficient available funds' }, 'invalidInput'],
+    [{ code: '22023', message: 'private SQL detail' }, 'conflict'],
+    [{ code: 'P0002', message: 'private SQL detail' }, 'notFound'],
   ]) {
     installRpc(async () => ({ data: null, error }));
     await assert.rejects(
       new WalletModel().withdraw(owner, '1', 'request-key'),
-      (e) => e.status === status && !e.message.includes('private SQL'),
+      (e) => e.code === failure && !e.message.includes('private SQL'),
     );
   }
 });
@@ -137,7 +137,7 @@ test('timeout and database failures preserve uncertain outcome without leaking c
     await assert.rejects(
       new WalletModel().deposit(owner, '1', 'request-key'),
       (e) =>
-        e.status === 503 &&
+        e.code === 'unavailable' &&
         e.message.includes('same key') &&
         !e.message.includes('fixture-service-secret'),
     );
@@ -150,13 +150,17 @@ test('incorrect user/key result is not reported as success; trade/reset remain u
     return r;
   });
   await assert.rejects(new WalletModel().deposit(owner, '1', 'request-key'), {
-    status: 503,
+    code: 'unavailable',
   });
   await assert.rejects(new WalletModel().debit(owner, 1, 'note'), {
-    status: 503,
+    code: 'unavailable',
   });
   await assert.rejects(new WalletModel().credit(owner, 1, 'note'), {
-    status: 503,
+    code: 'unavailable',
+  });
+  await assert.rejects(new WalletModel().getAvailableBalance(owner), {
+    code: 'unavailable',
+    message: 'Trading integration requires decimal amounts and atomic trade-plus-ledger settlement',
   });
 });
 test('HTTP integration: auth denial, DTO validation, session identity and safe cash result', async () => {

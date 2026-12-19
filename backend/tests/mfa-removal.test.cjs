@@ -116,7 +116,7 @@ test('owner with fresh AAL2 removes only the selected own TOTP and refreshes ses
 });
 test('AAL1 verified-factor removal is denied before mutation', async () => {
   const f = fixture({ aal: 'aal1' });
-  await assert.rejects(f.run(), { status: 403 });
+  await assert.rejects(f.run(), { code: 'forbidden' });
   assert.equal(f.writes, 0);
 });
 test('stale, absent, future and unavailable MFA proof fail closed', async () => {
@@ -128,7 +128,7 @@ test('stale, absent, future and unavailable MFA proof fail closed', async () => 
     { assuranceFailure: true },
   ]) {
     const f = fixture(o);
-    await assert.rejects(f.run(), { status: 403 });
+    await assert.rejects(f.run(), { code: 'forbidden' });
     assert.equal(f.writes, 0);
   }
 });
@@ -141,24 +141,24 @@ test('cross-user factor IDs and mismatched sessions are rejected', async () => {
 });
 test('expired account session and malformed IDs never call unenroll', async () => {
   const f = fixture({ expired: true });
-  await assert.rejects(f.run(), { status: 401 });
+  await assert.rejects(f.run(), { code: 'unauthenticated' });
   assert.equal(f.writes, 0);
   for (const id of [null, undefined, '../factor', 'not-a-uuid'])
     await assert.rejects(
       f.model.removeAuthenticator('owner-access', 'owner-refresh', id),
-      { status: 400 },
+      { code: 'invalidInput' },
     );
 });
 test('repeated removal returns not-found instead of claiming a second success', async () => {
   const f = fixture();
   await f.run();
-  await assert.rejects(f.run(), { status: 400 });
+  await assert.rejects(f.run(), { code: 'invalidInput' });
   assert.equal(f.writes, 1);
 });
 test('mandatory admin or unknown-role accounts cannot lose a verified factor', async () => {
   for (const role of ['admin', 'unknown']) {
     const f = fixture({ role });
-    await assert.rejects(f.run(), { status: 403 });
+    await assert.rejects(f.run(), { code: 'forbidden' });
     assert.equal(f.writes, 0);
   }
 });
@@ -179,7 +179,7 @@ test('global mandatory policy blocks verified removal even with multiple factors
     };
     const results = await Promise.allSettled([f.run(), f.run()]);
     assert.ok(
-      results.every((r) => r.status === 'rejected' && r.reason.status === 403),
+      results.every((r) => r.status === 'rejected' && r.reason.code === 'forbidden'),
     );
     assert.equal(f.writes, 0);
   } finally {
@@ -203,7 +203,7 @@ test('provider denial and uncertain failures use controlled errors without priva
     await assert.rejects(
       f.run(),
       (e) =>
-        [401, 403, 503].includes(e.status) && !e.message.includes('private'),
+        ['unauthenticated', 'forbidden', 'unavailable'].includes(e.code) && !e.message.includes('private'),
     );
     assert.equal(f.refreshes, 0);
   }
@@ -231,7 +231,7 @@ test('session setup rejects refresh tokens resolving to another user', async () 
         }),
       },
     });
-    await assert.rejects(m.session('a', 'r'), { status: 401 });
+    await assert.rejects(m.session('a', 'r'), { code: 'unauthenticated' });
   } finally {
     config.supabase = original;
   }

@@ -1,6 +1,7 @@
 // Feature 10: Portfolio Profit and Loss Analysis · Owner: Nehal · Sprint 3
-import { Controller, Get, Header, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Query, Req, UseFilters, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
+import { WalletDataHttpFilter } from '../wallet-data-http.filter';
 import { PnlModel } from '../models/pnl.model';
 import { WalletMfaGuard } from '../wallet-mfa.guard';
 
@@ -13,6 +14,7 @@ export class PnlController {
   // GET /api/portfolio/pnl?days=90 -> totals, P/L per company and the P/L history
   // &symbols=GP,BATBC -> the history covers only those companies (totals stay whole)
   @Get()
+  @UseFilters(WalletDataHttpFilter)
   @Header('Cache-Control', 'private, no-store')
   getReport(
     @Req() req: any,

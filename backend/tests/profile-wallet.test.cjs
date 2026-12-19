@@ -513,7 +513,7 @@ test('invalid/null profile text and nonobject bodies fail safely', () => {
     { name: '   ' },
     { name: 'a'.repeat(101) },
   ])
-    assert.throws(() => profileFields(body), { status: 400 });
+    assert.throws(() => profileFields(body), { code: 'invalidInput' });
   assert.equal(displayName('  Alice  '), 'Alice');
   assert.equal([...displayName('🙂'.repeat(100))].length, 100);
 });
@@ -589,7 +589,7 @@ test('signup invalid names/phone are rejected before Supabase Auth', async () =>
         '01712345678',
         'test-password',
       ),
-      { status: 400 },
+      { code: 'invalidInput' },
     );
   await assert.rejects(
     new UserModel().signUp('Alice', 'test@example.com', '', 'test-password'),
@@ -655,7 +655,7 @@ test('other authenticated avatar viewers are denied before profile lookup or sig
     throw new Error('No lookup or signing allowed');
   };
   await assert.rejects(new UserModel().avatarForViewer('viewer-b', 'owner-a'), {
-    status: 403,
+    code: 'forbidden',
   });
 });
 test('avatar endpoint rejects a cross-user stored path and a public bucket', async () => {
@@ -668,7 +668,7 @@ test('avatar endpoint rejects a cross-user stored path and a public bucket', asy
       },
     });
     await assert.rejects(new UserModel().avatarForViewer('a', 'a'), {
-      status: 503,
+      code: 'unavailable',
     });
     config.supabase = () => ({
       storage: {
@@ -689,7 +689,7 @@ test('avatar endpoint rejects a cross-user stored path and a public bucket', asy
       }),
     });
     await assert.rejects(new UserModel().avatarForViewer('a', 'a'), {
-      status: 403,
+      code: 'forbidden',
     });
   } finally {
     if (before === undefined) delete process.env.PROFILE_AVATARS_ENABLED;

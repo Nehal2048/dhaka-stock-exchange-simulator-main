@@ -20,13 +20,17 @@ export function getThemeChoice(): ThemeChoice {
   }
 }
 
-function applyTheme() {
+export function getResolvedTheme(): "light" | "dark" {
   const choice = getThemeChoice();
   const dark =
     choice === "dark" ||
     (choice === "system" &&
       matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  return dark ? "dark" : "light";
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute("data-theme", getResolvedTheme());
 }
 
 export function setThemeChoice(choice: ThemeChoice) {
@@ -46,11 +50,22 @@ export function subscribeToTheme(notify: () => void) {
   listeners.add(notify);
   const media = matchMedia("(prefers-color-scheme: dark)");
   const onSystemChange = () => {
-    if (getThemeChoice() === "system") applyTheme();
+    if (getThemeChoice() === "system") {
+      applyTheme();
+      notify();
+    }
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === THEME_KEY) {
+      applyTheme();
+      notify();
+    }
   };
   media.addEventListener("change", onSystemChange);
+  if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(notify);
     media.removeEventListener("change", onSystemChange);
+    if (typeof window !== "undefined") window.removeEventListener("storage", onStorage);
   };
 }

@@ -199,7 +199,10 @@ const factorsFor = (token) =>
     await page.route("**/*", async (route) => {
       const req = route.request(),
         url = new URL(req.url());
+      if (url.origin === origin) return route.continue();
       if (url.pathname.startsWith("/api/")) {
+        if (url.pathname === "/api/alerts/unread")
+          return route.fulfill({ json: { count: 0 }, headers: { "Access-Control-Allow-Origin": "*" } });
         // Dashboard widgets are outside this wallet security fixture.
         if (
           req.method() === "GET" &&
@@ -334,10 +337,12 @@ const factorsFor = (token) =>
           fullPage: true,
         });
         const previousLogouts = logouts;
+        await page.getByRole("button", { name: "Account menu" }).click();
         await page
           .getByRole("button", { name: "Log out", exact: true })
           .click();
-        await page.waitForURL(origin + "/login");
+        await page.waitForURL(origin + "/");
+        await page.getByRole("link", { name: "Log in to browse", exact: true }).click();
         await page.getByText(/Server session revocation confirmed/).waitFor();
         assert.equal(logouts, previousLogouts + 1);
         assert.equal(
@@ -359,7 +364,7 @@ const factorsFor = (token) =>
           .getByLabel("Password", { exact: true })
           .fill("synthetic-password");
         await page.getByRole("button", { name: "Log in", exact: true }).click();
-        await page.waitForURL(origin + "/");
+        await page.waitForURL(origin + "/dashboard");
         await page.goto(origin + "/wallet");
         await page.getByLabel("Authenticator code", { exact: true }).waitFor();
         assert.equal(

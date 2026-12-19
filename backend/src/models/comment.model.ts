@@ -1,7 +1,7 @@
 // Feature 20: Company-Wise Discussion and Comments · Owner: Tahmid · Sprint 3
 // UML: Comment (User "1" -- "0..*" Comment : writes, Comment --> Company : about) · Table: comments
 // PLACEHOLDER: replace each "not implemented" body.
-import { Injectable, NotFoundException, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { supabase } from '../config';
 
 export interface Comment {
@@ -45,6 +45,7 @@ export class CommentModel {
       .single();
 
     if (error) {
+      if (error.code === '42501') throw new ForbiddenException('Comment posting is restricted');
       if (error.code === '23503') throw new NotFoundException(`Company ${symbol} not found`);
       throw new InternalServerErrorException('Failed to post comment');
     }
@@ -69,9 +70,11 @@ export class CommentModel {
       .from('comments')
       .update({ body, updated_at: new Date().toISOString() })
       .eq('id', id)
+      .eq('user_id', userId)
       .select('*, profiles(name)')
       .single();
 
+    if (error?.code === '42501') throw new ForbiddenException('Comment editing is restricted');
     if (error) throw new InternalServerErrorException('Failed to edit comment');
 
     return {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { captureSession, sessionIsCurrent } from "../../lib/session-lifecycle";
+import { captureSession, sessionIsCurrent, waitForGuestSession } from "../../lib/session-lifecycle";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import { api, readLinkParams, token } from "@/lib/api";
@@ -68,7 +68,8 @@ export function ResetPasswordForm() {
         localStorage.getItem("dse.refreshToken") ?? link.refreshToken,
       );
       if (!sessionIsCurrent(ticket)) return;
-      api.logout();
+      void api.logout();
+      await waitForGuestSession();
       router.replace("/login?reset=success");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not reset password");

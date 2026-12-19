@@ -1,6 +1,7 @@
 // Feature 11: Portfolio Equity and Account Summary · Owner: Jubair
-import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Req, UseFilters, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
+import { WalletDataHttpFilter } from '../wallet-data-http.filter';
 import { AccountSummaryModel } from '../models/account-summary.model';
 
 interface AuthRequest {
@@ -15,6 +16,7 @@ export class AccountSummaryController {
 
   // GET /api/portfolio/summary
   @Get()
+  @UseFilters(WalletDataHttpFilter)
   getSummary(@Req() req: AuthRequest) {
     return this.accountSummaryModel.getSummary(req.user.id);
   }

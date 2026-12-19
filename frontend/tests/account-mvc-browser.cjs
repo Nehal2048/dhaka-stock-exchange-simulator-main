@@ -111,7 +111,8 @@ fs.mkdirSync(out, { recursive: true });
                 "base64",
               ),
             });
-          if (!url.pathname.startsWith("/api/")) {
+          if (!url.pathname.startsWith("/api/") ||
+              (url.origin === origin && url.pathname === "/api/guest-session")) {
             if (url.origin !== origin) return route.abort();
             return route.continue();
           }
@@ -144,6 +145,8 @@ fs.mkdirSync(out, { recursive: true });
                   refreshToken: "mock-refreshed-refresh",
                 });
           }
+          if (url.pathname === "/api/auth/me")
+            return expireAll ? fulfill({ message: "Please log in" }, 401) : fulfill({ ...user, aal });
           if (url.pathname === "/api/profile") {
             if (expireAll || expireOnce) {
               expireOnce = false;
@@ -622,6 +625,7 @@ fs.mkdirSync(out, { recursive: true });
         expireAll = true;
         await page.goto(origin + "/profile/edit");
         await page.waitForURL(origin + "/login");
+        await page.getByRole("heading", { name: "Welcome back", exact: true }).waitFor();
         assert.equal(
           await page
             .getByRole("heading", { name: "Welcome back", exact: true })

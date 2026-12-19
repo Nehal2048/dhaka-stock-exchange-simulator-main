@@ -2,6 +2,8 @@ import {
   beginSessionChange,
   acceptSession,
   invalidateSession,
+  queueGuestSession,
+  waitForGuestSession,
 } from "./session-lifecycle";
 import { beginLogout, finishLogout, clearLogoutNotice } from "./logout-state";
 // Small client for the NestJS backend: login token, shared request helper, auth calls (Feature 1 · Toha).
@@ -57,10 +59,12 @@ export const token = {
   set: (value: string) => {
     invalidateSession();
     localStorage.setItem(TOKEN_KEY, value);
+    void queueGuestSession(value);
   },
   clear: () => {
     invalidateSession();
     localStorage.removeItem(TOKEN_KEY);
+    void queueGuestSession(null);
   },
 };
 
@@ -69,12 +73,14 @@ export async function request<T>(
   path: string,
   body?: object,
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" = body ? "POST" : "GET",
+  signal?: AbortSignal,
 ): Promise<T> {
   const accessToken = token.get();
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
       method,
+      signal,
       headers: {
         "Content-Type": "application/json",
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
@@ -116,6 +122,7 @@ export const api = {
     }>("/auth/login", { email, password });
     if (!acceptSession(ticket, { accessToken, refreshToken }))
       throw new ApiError("Session request superseded. Please try again.", 0);
+    await waitForGuestSession();
     clearLogoutNotice();
   },
 
@@ -130,6 +137,7 @@ export const api = {
       if (!acceptSession(ticket, { accessToken, refreshToken }))
         throw new ApiError("Session request superseded. Please try again.", 0);
     }
+    if (accessToken) await waitForGuestSession();
     return accessToken !== null;
   },
 

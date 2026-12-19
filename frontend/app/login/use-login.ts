@@ -1,6 +1,6 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { waitForGuestSession } from "@/lib/session-lifecycle";
 import { api, readLinkParams, token } from "@/lib/api";
 import {
   getLogoutNotice,
@@ -8,7 +8,6 @@ import {
   restoreLogoutNotice,
 } from "@/lib/logout-state";
 export function useLogin() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -21,13 +20,17 @@ export function useLogin() {
   useEffect(() => {
     restoreLogoutNotice();
     // Coming from the "confirm your email" link: Supabase gives us a token, so log straight in.
+    if (new URLSearchParams(location.hash.slice(1)).get("type") === "recovery") {
+      location.replace("/reset-password" + location.hash);
+      return;
+    }
     const link = readLinkParams();
     const linkToken = link.get("access_token");
     if (linkToken) {
       token.set(linkToken);
       const refresh = link.get("refresh_token");
       if (refresh) localStorage.setItem("dse.refreshToken", refresh);
-      router.replace("/");
+      void waitForGuestSession().then(() => location.replace("/dashboard"));
       return;
     }
     const resetDone =
@@ -38,7 +41,7 @@ export function useLogin() {
     setNotice(
       resetDone ? "Password updated. Log in with your new password." : null,
     );
-  }, [router]);
+  }, []);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,7 +51,7 @@ export function useLogin() {
     setPending(true);
     try {
       await api.login(String(form.get("email")), String(form.get("password")));
-      router.replace("/");
+      location.replace("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
       setPending(false);

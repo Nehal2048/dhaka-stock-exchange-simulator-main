@@ -82,6 +82,7 @@ process.env.LEDGER_CURSOR_SECRET =
         await page.route("**/*", async (route) => {
           const req = route.request(),
             url = new URL(req.url());
+          if (url.origin === origin) return route.continue();
           if (url.pathname.startsWith("/api/")) {
             if (req.method() === "OPTIONS")
               return route.fulfill({
@@ -101,7 +102,8 @@ process.env.LEDGER_CURSOR_SECRET =
                 },
                 body: JSON.stringify(body),
               });
-            if (url.pathname === "/api/profile")
+            if (url.pathname === "/api/alerts/unread") return reply(200, { count: 0 });
+            if (["/api/profile", "/api/auth/me"].includes(url.pathname))
               return reply(200, {
                 id: owner,
                 name: "Toha · Preview",

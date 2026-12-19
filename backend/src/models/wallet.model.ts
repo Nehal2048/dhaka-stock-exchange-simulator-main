@@ -1,11 +1,6 @@
-import {
-  Injectable,
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { supabase } from '../config';
+import { DomainError } from '../domain-error';
 
 // Verified against the live schema. Cast in PostgreSQL BEFORE JSON serialization.
 export interface Wallet {
@@ -25,9 +20,13 @@ export interface WalletTransaction {
   note: string | null;
   createdAt: string;
 }
+
+export class WalletDataError extends DomainError {}
+
 export function decimal(value: unknown): string {
   if (typeof value !== 'string' || !/^-?\d+(\.\d+)?$/.test(value))
-    throw new ServiceUnavailableException(
+    throw new WalletDataError(
+      'unavailable',
       'Exact decimal wallet value unavailable',
     );
   return value;
@@ -39,18 +38,18 @@ function reference(value: unknown): string {
       value,
     )
   )
-    throw new ServiceUnavailableException('Transaction reference unavailable');
+    throw new DomainError('unavailable', 'Transaction reference unavailable');
   return value;
 }
 export function walletAmount(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{1,12}(\.\d{1,2})?$/.test(value))
-    throw new BadRequestException(
+    throw new DomainError('invalidInput',
       'Use a positive BDT amount with at most two decimal places',
     );
   const [whole, fraction = ''] = value.split('.');
   const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
   if (cents <= 0n || cents > 99999999999999n)
-    throw new BadRequestException(
+    throw new DomainError('invalidInput',
       'Amount must be between BDT 0.01 and 999,999,999,999.99',
     );
   return `${BigInt(whole)}.${fraction.padEnd(2, '0')}`;
@@ -69,11 +68,13 @@ export class WalletModel {
       .eq('user_id', userId)
       .maybeSingle();
     if (error)
-      throw new ServiceUnavailableException(
+      throw new WalletDataError(
+        'unavailable',
         'Wallet is temporarily unavailable',
       );
     if (!data)
-      throw new NotFoundException(
+      throw new WalletDataError(
+        'notFound',
         'Wallet not provisioned. Contact the simulator owner.',
       );
     return {
@@ -95,12 +96,12 @@ export class WalletModel {
       .order('id', { ascending: false })
       .limit(500);
     if (error || !data)
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Cash history is temporarily unavailable',
       );
     return data.map((row) => {
       if (typeof row.id !== 'string' || !/^\d+$/.test(row.id))
-        throw new ServiceUnavailableException(
+        throw new DomainError('unavailable',
           'Exact transaction ID unavailable',
         );
       return {
@@ -117,7 +118,8 @@ export class WalletModel {
   }
   // Keep the teammate interface; independent float-based trade settlement is unsafe.
   async getAvailableBalance(userId: string): Promise<number> {
-    throw new ServiceUnavailableException(
+    throw new DomainError(
+      'unavailable',
       'Trading integration requires decimal amounts and atomic trade-plus-ledger settlement',
     );
   }
@@ -146,7 +148,7 @@ export class WalletModel {
       typeof key !== 'string' ||
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/.test(key)
     )
-      throw new BadRequestException('A valid idempotency key is required');
+      throw new DomainError('invalidInput', 'A valid idempotency key is required');
     let result;
     try {
       result = await supabase()
@@ -159,24 +161,24 @@ export class WalletModel {
         })
         .abortSignal(AbortSignal.timeout(15000));
     } catch {
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Transaction outcome is unconfirmed. Retry the same request with the same key.',
       );
     }
     const { data, error } = result;
     if (error) {
       if (error.code === '22023')
-        throw new ConflictException(
+        throw new DomainError('conflict',
           'Request parameters were rejected or this key was already used differently.',
         );
       if (
         error.code === '23514' &&
         error.message === 'Insufficient available funds'
       )
-        throw new BadRequestException('Insufficient available funds');
+        throw new DomainError('invalidInput', 'Insufficient available funds');
       if (error.code === 'P0002')
-        throw new NotFoundException('Wallet not found');
-      throw new ServiceUnavailableException(
+        throw new DomainError('notFound', 'Wallet not found');
+      throw new DomainError('unavailable',
         'Transaction outcome is unconfirmed. Retry the same request with the same key.',
       );
     }
@@ -193,7 +195,7 @@ export class WalletModel {
       !/^\d+$/.test(data.id) ||
       typeof data.createdAt !== 'string'
     ) {
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Transaction outcome is unconfirmed. Retry the same request with the same key.',
       );
     }
@@ -216,7 +218,8 @@ export class WalletModel {
     this.mutationsDisabled();
   }
   private mutationsDisabled(): never {
-    throw new ServiceUnavailableException(
+    throw new DomainError(
+      'unavailable',
       'Simulated wallet changes await owner-approved atomic SQL, idempotency and trading integration',
     );
   }

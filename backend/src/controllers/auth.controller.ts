@@ -1,6 +1,5 @@
-import { UnauthorizedException } from '@nestjs/common';
-// Feature 1: User Authentication and Profile Management · Owner: Toha
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+// Feature 1: User Authentication and Profile Management (Toha)
+import { Body, Controller, Get, Header, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import {
   IsEmail,
   IsNotEmpty,
@@ -10,8 +9,10 @@ import {
   MaxLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { AuthGuard } from '../auth.guard';
+import { AuthGuard, SessionCleanup } from '../auth.guard';
 import { UserModel } from '../models/user.model';
+import { UseFilters } from '@nestjs/common';
+import { DomainHttpFilter } from '../domain-http.filter';
 
 // Request bodies. ValidationPipe (in main.ts) rejects requests that break these rules.
 export class SignupBody {
@@ -50,10 +51,12 @@ class RefreshBody {
 }
 
 @Controller('auth')
+@UseFilters(DomainHttpFilter)
 export class AuthController {
   constructor(private readonly userModel: UserModel) {}
 
   @Post('signup')
+  @Header('Cache-Control', 'private, no-store')
   signup(@Body() body: SignupBody) {
     return this.userModel.signUp(
       body.name,
@@ -64,6 +67,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Header('Cache-Control', 'private, no-store')
   login(@Body() body: LoginBody) {
     return this.userModel.logIn(body.email, body.password);
   }
@@ -87,6 +91,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @Header('Cache-Control', 'private, no-store')
   @UseGuards(AuthGuard)
   async me(@Req() request: any) {
     const user = await this.userModel.findByToken(request.accessToken);
@@ -95,11 +100,13 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Header('Cache-Control', 'private, no-store')
   refresh(@Body() body: RefreshBody) {
     return this.userModel.refresh(body.refreshToken);
   }
 
   @Post('logout')
+  @SessionCleanup()
   @UseGuards(AuthGuard)
   async logout(@Req() request: any) {
     await this.userModel.logout(request.accessToken);

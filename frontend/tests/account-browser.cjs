@@ -266,13 +266,12 @@ const rows = [
             false,
             `${name}/${theme}/${width} horizontal overflow`,
           );
-          if (width === 1440)
-            assert.equal(
-              await page
-                .locator(".account-sidebar")
-                .evaluate((el) => getComputedStyle(el).position),
-              "fixed",
-            );
+          const navigation = page.getByRole("navigation", { name: "Main navigation" });
+          await navigation.getByRole("link", {
+            name: url.startsWith("/wallet") ? "Wallet" : "Profile",
+            exact: true,
+          }).waitFor();
+          assert.equal(await navigation.locator('[aria-current="page"]').count(), 1);
           await page.evaluate(() => scrollTo(0, 0));
           await page.screenshot({
             path: path.join(out, `${name}-${theme}-${width}.png`),
@@ -360,9 +359,10 @@ const rows = [
           await page.evaluate(() => document.activeElement !== document.body),
           true,
         );
+        await page.getByRole("button", { name: "Account menu" }).click();
         await page
           .getByRole("radio", {
-            name: theme === "light" ? "Dark theme" : "Light theme",
+            name: theme === "light" ? "Night" : "Day",
           })
           .click();
         await page.reload();
@@ -370,9 +370,10 @@ const rows = [
           await page.locator("html").getAttribute("data-theme"),
           theme === "light" ? "dark" : "light",
         );
+        await page.getByRole("button", { name: "Account menu" }).click();
         await page
           .getByRole("radio", {
-            name: theme === "light" ? "Light theme" : "Dark theme",
+            name: theme === "light" ? "Day" : "Night",
           })
           .click();
         if (width === 390) {
@@ -472,7 +473,7 @@ const rows = [
         }
         assert.equal(
           await page
-            .locator(".account-heading")
+            .getByRole("heading", { level: 1 })
             .evaluate((el) => getComputedStyle(el).animationName),
           "none",
         );
