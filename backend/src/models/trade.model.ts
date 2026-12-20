@@ -145,29 +145,33 @@ export class TradeModel {
   }
 
   // Shares the user owns, with each company's name and latest price.
-  async findHoldings(userId: string, symbol?: string): Promise<Holding[]> {
+  async findHoldings(userId: string, symbol?: string, verifySource = false): Promise<Holding[]> {
     let query = supabase()
       .from('holdings')
       .select(
         'symbol,quantity::text,saleable_quantity::text,average_cost::text',
+        verifySource ? { count: 'exact' } : undefined,
       )
       .eq('user_id', userId)
       .order('symbol');
     if (symbol) query = query.eq('symbol', symbol);
-    const { data, error } = await query;
-    if (error || !data)
+    const { data, error, count } = await query;
+    if (error || !data || (verifySource && count !== data.length))
       throw new ServiceUnavailableException(
         'Holdings are temporarily unavailable',
       );
     if (data.length === 0) return [];
 
-    const { data: quotes } = await supabase()
+    const { data: quotes, error: quoteError, count: quoteCount } = await supabase()
       .from('company_latest_quotes')
-      .select('symbol,name,ltp::text')
+      .select('symbol,name,ltp::text', verifySource ? { count: 'exact' } : undefined)
       .in(
         'symbol',
         data.map((h) => h.symbol),
       );
+    if (verifySource && (quoteError || !quotes || quoteCount !== quotes.length)) {
+      throw new ServiceUnavailableException('Quotes are temporarily unavailable');
+    }
     const latest = new Map((quotes ?? []).map((q) => [q.symbol, q]));
     return data.map((h) => ({
       symbol: h.symbol,

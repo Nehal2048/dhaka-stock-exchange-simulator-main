@@ -1,26 +1,36 @@
-// Feature 16: Leaderboard · Owner: Toha · Sprint 4
-// Backend: backend/src/controllers/leaderboard.controller.ts (UML LeaderboardEntry)
-import { request } from "./api";
+import { ApiError } from "./api";
+import { profileRequest } from "./profile-api";
 
 export type LeaderboardSort = "returnPct" | "totalPnl" | "portfolioValue";
 
 export interface LeaderboardEntry {
   rank: number;
   name: string;
-  returnPct: number;
-  totalPnl: number;
+  returnPct: number | null;
+  totalPnl: number | null;
   portfolioValue: number;
   isMe: boolean;
 }
 
 export interface Leaderboard {
   sortedBy: LeaderboardSort;
+  status: "ready" | "unavailable";
+  dataQuality: "complete" | "realizedPnlTruncated";
   entries: LeaderboardEntry[];
-  me: LeaderboardEntry | null; // your row, even outside the top list
+  me: LeaderboardEntry | null;
+  meStatus: "ranked" | "ineligible" | "unranked";
   updatedAt: string;
 }
 
+export const leaderboardLimit = 50;
+
 export const leaderboardApi = {
-  get: (sort: LeaderboardSort = "returnPct", limit = 50) =>
-    request<Leaderboard>(`/leaderboard?sort=${sort}&limit=${limit}`),
+  async get(sort: LeaderboardSort, signal: AbortSignal): Promise<Leaderboard> {
+    const query = new URLSearchParams({ sort, limit: String(leaderboardLimit) });
+    const result = await profileRequest<Leaderboard>(`/leaderboard?${query}`, undefined, "GET", signal);
+    if (result?.sortedBy !== sort || !Array.isArray(result.entries)) {
+      throw new ApiError("Invalid leaderboard response", 502);
+    }
+    return result;
+  },
 };

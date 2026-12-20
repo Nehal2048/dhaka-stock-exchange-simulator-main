@@ -1,3 +1,5 @@
+import { AdminCompetitionController, CompetitionController } from './controllers/competition.controller';
+import { CompetitionModel } from './models/competition.model';
 import { Module } from '@nestjs/common';
 import { AccountSummaryController } from './controllers/account-summary.controller';
 import { AdminController } from './controllers/admin.controller';
@@ -70,6 +72,8 @@ import { WatchlistModel } from './models/watchlist.model';
     AccountSummaryController, // Feature 11 · Jubair
     PortfolioImportController, // Feature 15 · Nehal
     LeaderboardController, // Feature 16 · Toha
+    AdminCompetitionController,
+    CompetitionController,
     AdminController, // Feature 17 · Toha
     FundsController, // Feature 19 · Tahmid
   ],
@@ -96,6 +100,7 @@ import { WatchlistModel } from './models/watchlist.model';
     AccountSummaryModel,
     PortfolioImportModel,
     LeaderboardModel,
+    CompetitionModel,
     AdminModel,
     FundModel,
   ],

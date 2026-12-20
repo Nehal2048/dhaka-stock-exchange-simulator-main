@@ -125,7 +125,7 @@ test('cross-user or traversal persisted paths cannot be deleted', () =>
     ]) {
       const f = fixture(path);
       await assert.rejects(f.model.deleteAvatar('access', 'refresh'), {
-        status: 403,
+        code: 'forbidden',
       });
       assert.equal(f.removed.length, 0);
       assert.equal(f.path(), path);
@@ -157,7 +157,7 @@ test('invalid MIME, signature, base64 and oversized upload rejected without writ
     ]) {
       const f = fixture();
       await assert.rejects(f.model.avatar('a', 'r', image, mime), {
-        status: 400,
+        code: 'invalidInput',
       });
       assert.equal(f.uploaded.length, 0);
     }

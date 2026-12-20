@@ -9,10 +9,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
+import { UseFilters } from '@nestjs/common';
+import { DomainHttpFilter } from '../domain-http.filter';
 import { WalletMfaGuard } from '../wallet-mfa.guard';
 import { LedgerModel } from '../models/ledger.model';
 import { ledgerQuery, recordId } from './ledger-query';
 @Controller('ledger')
+@UseFilters(DomainHttpFilter)
 @UseGuards(AuthGuard, WalletMfaGuard)
 export class LedgerController {
   constructor(private readonly ledgerModel: LedgerModel) {}

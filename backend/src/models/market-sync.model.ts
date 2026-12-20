@@ -145,6 +145,19 @@ export class MarketSyncModel implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
+  async lastSuccessfulSync(): Promise<string | null> {
+    const { data, error } = await supabase()
+      .from('market_syncs')
+      .select('finished_at')
+      .eq('status', 'success')
+      .not('finished_at', 'is', null)
+      .order('finished_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new ServiceUnavailableException('Sync status is temporarily unavailable');
+    return data?.finished_at ?? null;
+  }
+
   // Last successful sync, whether one is running, the schedule and the recent runs.
   async getStatus(): Promise<SyncStatus> {
     await this.failStaleRuns();
@@ -157,13 +170,7 @@ export class MarketSyncModel implements OnModuleInit, OnModuleDestroy {
           .order('started_at', { ascending: false })
           .limit(20),
         this.getSchedule(),
-        db
-          .from('market_syncs')
-          .select('finished_at')
-          .eq('status', 'success')
-          .order('finished_at', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+        this.lastSuccessfulSync(),
         db
           .from('daily_quotes')
           .select('session_date')
@@ -172,14 +179,14 @@ export class MarketSyncModel implements OnModuleInit, OnModuleDestroy {
           .maybeSingle(),
         db.from('companies').select('symbol', { count: 'exact', head: true }),
       ]);
-    if (runs.error || lastSuccess.error || latestQuote.error || companies.error)
+    if (runs.error || latestQuote.error || companies.error)
       throw new ServiceUnavailableException(
         'Sync status is temporarily unavailable',
       );
     const rows = runs.data as MarketSyncRow[];
     const names = await this.namesOf(rows);
     return {
-      lastSuccessAt: lastSuccess.data?.finished_at ?? null,
+      lastSuccessAt: lastSuccess,
       latestSessionDate: latestQuote.data?.session_date ?? null,
       companiesTracked: companies.count ?? 0,
       running: rows.some((r) => r.status === 'running'),

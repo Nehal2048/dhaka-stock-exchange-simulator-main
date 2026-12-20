@@ -1,8 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import {
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { DomainError } from '../domain-error';
 import type { LedgerEffective, LedgerKey, LedgerQuery } from './ledger.types';
 type Cursor = {
   v: 1;
@@ -20,7 +17,7 @@ export function canonical(query: LedgerQuery): string {
 function secret(): string {
   const value = process.env.LEDGER_CURSOR_SECRET;
   if (!value || Buffer.byteLength(value) < 32)
-    throw new ServiceUnavailableException(
+    throw new DomainError('unavailable',
       'Ledger is not ready. Contact the simulator owner.',
     );
   return value;
@@ -88,7 +85,7 @@ export function readCursor(
       throw new Error();
     return value;
   } catch {
-    throw new BadRequestException(
+    throw new DomainError('invalidInput',
       'Invalid, expired or mismatched ledger cursor. Start a new browse.',
     );
   }

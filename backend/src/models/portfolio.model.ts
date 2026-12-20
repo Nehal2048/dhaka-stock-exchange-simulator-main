@@ -19,6 +19,7 @@ export interface Portfolio {
   totalEquity: number; // UML totalEquity(): marketValue + wallet ledger balance
   marginableEquity: number; // UML marginableEquity(): marketValue of marginable holdings
   returnPct: number; // UML returnPct(): (realized + unrealized) ÷ totalCost × 100
+  realizedPnlComplete?: boolean; // Provided when source verification is requested.
   cashBalance: number; // wallet ledger balance used in totalEquity (Portfolio ..> Wallet)
 }
 
@@ -29,15 +30,17 @@ export class PortfolioModel {
     private readonly walletModel: WalletModel,
   ) {}
 
-  async getPortfolio(userId: string): Promise<Portfolio> {
-    const [holdings, wallet, realizedPnl] = await Promise.all([
-      this.holdingModel.findByUser(userId),
+  async getPortfolio(userId: string, options?: { verifySource: boolean }): Promise<Portfolio> {
+    const verifySource = options?.verifySource ?? false;
+    const [holdings, wallet, realized] = await Promise.all([
+      this.holdingModel.findByUser(userId, verifySource),
       this.walletModel.getWallet(userId),
-      this.realizedPnl(userId),
+      this.realizedPnl(userId, verifySource),
     ]);
     // A holding with no price yet counts at cost, so it adds no gain or loss.
     const valueOf = (h: Holding) => h.marketValue ?? h.totalCost;
 
+    const realizedPnl = realized.value;
     const totalCost = round(sum(holdings.map((h) => h.totalCost)));
     const marketValue = round(sum(holdings.map(valueOf)));
     const unrealizedPnl = round(marketValue - totalCost);
@@ -47,6 +50,7 @@ export class PortfolioModel {
       totalCost,
       marketValue,
       realizedPnl,
+      ...(verifySource ? { realizedPnlComplete: realized.complete } : {}),
       unrealizedPnl,
       totalEquity: round(marketValue + cashBalance),
       marginableEquity: round(
@@ -60,18 +64,18 @@ export class PortfolioModel {
     };
   }
 
-  // Sum of realized_pnl over every sell (all of them, not just the latest page of trades).
-  private async realizedPnl(userId: string): Promise<number> {
-    const { data, error } = await supabase()
+  // Preserve the shared sell sum and let verified callers detect a capped response.
+  private async realizedPnl(userId: string, verifySource: boolean) {
+    const { data, error, count } = await supabase()
       .from('trades')
-      .select('realized_pnl::text')
+      .select('realized_pnl::text', verifySource ? { count: 'exact' } : undefined)
       .eq('user_id', userId)
       .eq('side', 'sell');
-    if (error || !data)
+    if (error || !data || (verifySource && !Number.isSafeInteger(count)))
       throw new ServiceUnavailableException(
         'Portfolio is temporarily unavailable',
       );
-    return round(sum(data.map((t) => Number(t.realized_pnl ?? 0))));
+    return { value: round(sum(data.map((t) => Number(t.realized_pnl ?? 0)))), complete: count === data.length };
   }
 }
 

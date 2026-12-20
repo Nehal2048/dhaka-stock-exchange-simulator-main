@@ -118,8 +118,8 @@ test('expired, mismatched-owner, invalid claims and inconsistent assurance fail 
     { aal: 'invalid' },
     { assurance: 'aal2' },
   ])
-    await assert.rejects(fixture(options).run(), { status: 401 });
-  await assert.rejects(fixture({ providerError: true }).run(), { status: 503 });
+    await assert.rejects(fixture(options).run(), { code: 'unauthenticated' });
+  await assert.rejects(fixture({ providerError: true }).run(), { code: 'unavailable' });
 });
 test('HTTP wallet guard protects balance, history, deposits and withdrawals before data/RPC access', async () => {
   const { NestFactory } = require('@nestjs/core'),

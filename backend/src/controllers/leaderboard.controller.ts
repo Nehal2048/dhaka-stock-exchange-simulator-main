@@ -1,26 +1,28 @@
-// Feature 16: Leaderboard · Owner: Toha · Sprint 4
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Header, Query, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
-import { LeaderboardModel } from '../models/leaderboard.model';
-
-const SORTS = ['returnPct', 'totalPnl', 'portfolioValue'];
+import { UseFilters } from '@nestjs/common';
+import { DomainHttpFilter } from '../domain-http.filter';
+import { LEADERBOARD_SORTS, LeaderboardModel, type LeaderboardSort } from '../models/leaderboard.model';
 
 @Controller('leaderboard')
+@UseFilters(DomainHttpFilter)
 @UseGuards(AuthGuard)
 export class LeaderboardController {
   constructor(private readonly leaderboardModel: LeaderboardModel) {}
 
-  // GET /api/leaderboard?sort=returnPct&limit=50
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   get(
-    @Req() req: any,
-    @Query('sort') sort = 'returnPct',
-    @Query('limit') limit = '50',
+    @Req() req: { user: { id: string } },
+    @Query('sort') sort: unknown = 'returnPct',
+    @Query('limit') limit: unknown = '50',
   ) {
-    return this.leaderboardModel.getLeaderboard(
-      req.user.id,
-      SORTS.includes(sort) ? sort : 'returnPct',
-      Math.min(Math.max(Number(limit) || 50, 1), 200),
-    );
+    if (!LEADERBOARD_SORTS.includes(sort as LeaderboardSort)) {
+      throw new BadRequestException('Invalid leaderboard sort');
+    }
+    if (typeof limit !== 'string' || !/^(?:[1-9][0-9]?|1[0-9]{2}|200)$/.test(limit)) {
+      throw new BadRequestException('Invalid leaderboard limit');
+    }
+    return this.leaderboardModel.getLeaderboard(req.user.id, sort as LeaderboardSort, Number(limit));
   }
 }

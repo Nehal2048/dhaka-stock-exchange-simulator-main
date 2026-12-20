@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { IsString, Matches, MaxLength } from 'class-validator';
 import { AuthGuard } from '../auth.guard';
+import { UseFilters } from '@nestjs/common';
+import { DomainHttpFilter } from '../domain-http.filter';
 import { WalletModel } from '../models/wallet.model';
 import { UserModel } from '../models/user.model';
 import { WalletMfaGuard } from '../wallet-mfa.guard';
@@ -20,6 +22,7 @@ export class WalletAmountBody {
   idempotencyKey: string;
 }
 @Controller('wallet')
+@UseFilters(DomainHttpFilter)
 @UseGuards(AuthGuard)
 export class WalletController {
   constructor(

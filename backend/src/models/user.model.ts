@@ -12,8 +12,8 @@ import type { ProfileChanges } from './user/profile-validation';
 export class UserModel {
   private readonly identityOperations = new IdentityOperations();
   private readonly authOperations: AuthOperations = new AuthOperations(
-    (token) => this.resolveIdentity(token),
-    (a, r) => this.session(a, r),
+    (token, requireAccess) => this.resolveIdentity(token, requireAccess),
+    (a, r, requireAccess) => this.session(a, r, requireAccess),
   );
   private readonly mfaOperations: MfaOperations = new MfaOperations(
     (token) => this.resolveIdentity(token),
@@ -24,8 +24,8 @@ export class UserModel {
     this.session(a, r),
   );
   private readonly walletAccessOperations = new WalletAccessOperations();
-  resolveIdentity(accessToken: string) {
-    return this.identityOperations.resolve(accessToken);
+  resolveIdentity(accessToken: string, requireAccess = true) {
+    return this.identityOperations.resolve(accessToken, requireAccess);
   }
   async findByToken(accessToken: string): Promise<User | null> {
     return this.profileOperations.readProfile(
@@ -42,8 +42,8 @@ export class UserModel {
   async sendPasswordReset(email: string) {
     return this.authOperations.sendPasswordReset(email);
   }
-  async session(accessToken: string, refreshToken: string) {
-    return this.authOperations.session(accessToken, refreshToken);
+  async session(accessToken: string, refreshToken: string, requireAccess = true) {
+    return this.authOperations.session(accessToken, refreshToken, requireAccess);
   }
   async refresh(refreshToken: string) {
     return this.authOperations.refresh(refreshToken);

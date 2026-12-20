@@ -5,37 +5,95 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { api, token, type User } from "@/lib/api";
+import { ApiError, api, token, type User } from "@/lib/api";
+import { captureSession, sessionIsCurrent, waitForGuestSession, type SessionTicket } from "@/lib/session-lifecycle";
+import { profileRequest } from "@/lib/profile-api";
 import { ThemeToggle } from "./theme-toggle";
 
 // Admin pages, shown only to admins.
 const adminLinks = [
-  { href: "/admin", label: "Admin dashboard" }, // Feature 17 · Toha
-  { href: "/admin/sync", label: "Market data sync" }, // Feature 7 · Nehal
+  { href: "/admin", label: "Admin dashboard" },
+  { href: "/admin/sync", label: "Market data sync" },
 ];
 
-// Name, email and role come from /auth/me the first time the menu opens, then are reused
-// while navigating.
-let cachedUser: Pick<User, "name" | "email" | "role"> | null = null;
+type MenuProfile = Pick<User, "name" | "email" | "role" | "aal">;
+type MenuState =
+  | { status: "loading"; preview?: MenuProfile }
+  | { status: "signedOut" | "restricted" | "unavailable" }
+  | { status: "ready"; user: MenuProfile };
+
+const profileCacheDuration = 60_000;
+type CachedProfile = { session: SessionTicket; user: MenuProfile; cachedAt: number };
+
+function reusableProfile(value: CachedProfile | null) {
+  if (value && sessionIsCurrent(value.session) && Date.now() - value.cachedAt < profileCacheDuration) return value.user;
+}
 
 export function ProfileMenu({ userName }: { userName?: string }) {
   const router = useRouter();
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const profileCache = useRef<CachedProfile | null>(null);
   const [open, setOpen] = useState(false);
-  const [user, setUser] = useState(cachedUser);
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<MenuState>({ status: "signedOut" });
+  const user = state.status === "ready" ? state.user : null;
+  const presentation = user ?? (state.status === "loading" ? state.preview : undefined);
 
-  // Fetch name, email and role the first time the menu opens.
+  // Refresh admin identity on open and reuse recent regular account presentation.
   useEffect(() => {
-    if (!open || user || !token.get()) return;
-    api
-      .me()
-      .then((me) => {
-        cachedUser = { name: me.name, email: me.email, role: me.role };
-        setUser(cachedUser);
-      })
-      .catch(() => {});
-  }, [open, user]);
+    if (!open || !token.get()) return;
+    let active = true;
+    const session = captureSession();
+    const controller = new AbortController();
+    const isCurrent = () => active && sessionIsCurrent(session);
+    let deadline: number | undefined;
+    const cached = reusableProfile(profileCache.current);
+    // An administrator link always requires a fresh response for this menu opening.
+    if (!cached || cached.role === "admin") {
+      deadline = window.setTimeout(() => {
+        controller.abort();
+        if (isCurrent()) {
+          profileCache.current = null;
+          setState({ status: "unavailable" });
+        }
+      }, 12_000);
+
+      void profileRequest<User>("/auth/me", undefined, "GET", controller.signal)
+        .then((me) => {
+          if (isCurrent() && !controller.signal.aborted) {
+            const user = { name: me.name, email: me.email, role: me.role, aal: me.aal };
+            profileCache.current = { session, user, cachedAt: Date.now() };
+            setState({ status: "ready", user });
+          }
+        })
+        .catch((error: unknown) => {
+          if (!isCurrent() || controller.signal.aborted) return;
+          profileCache.current = null;
+          const status = error instanceof ApiError ? error.status : 0;
+          setState({ status: status === 401 ? "signedOut" : status === 403 ? "restricted" : "unavailable" });
+        })
+        .finally(() => window.clearTimeout(deadline));
+    }
+
+    function onStorage(event: StorageEvent) {
+      if ((event.key === null || event.key === "dse.session.revision" || event.key === "dse.accessToken") &&
+          !sessionIsCurrent(session)) {
+        active = false;
+        profileCache.current = null;
+        controller.abort();
+        setState({ status: "signedOut" });
+        setOpen(false);
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearTimeout(deadline);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [open, attempt]);
 
   // Close on a click outside the menu or on Escape.
   useEffect(() => {
@@ -54,21 +112,34 @@ export function ProfileMenu({ userName }: { userName?: string }) {
     };
   }, [open]);
 
-  const name = userName || user?.name || "";
+  const name = user?.name || userName || "";
   const initial = name.trim().slice(0, 1).toUpperCase();
 
-  function logout() {
-    cachedUser = null;
+  function loadProfile() {
+    const signedIn = Boolean(token.get());
+    const cached = signedIn ? reusableProfile(profileCache.current) : undefined;
+    if (!signedIn) setState({ status: "signedOut" });
+    else if (cached && cached.role !== "admin") setState({ status: "ready", user: cached });
+    else setState({ status: "loading", preview: cached });
+    setAttempt(n => n + 1);
+    setOpen(true);
+  }
+
+  async function logout() {
+    profileCache.current = null;
+    setState({ status: "signedOut" });
     setOpen(false);
-    api.logout();
-    router.replace("/login");
+    void api.logout();
+    await waitForGuestSession();
+    router.replace("/");
+    router.refresh();
   }
 
   return (
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { if (open) setOpen(false); else loadProfile(); }}
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={menuId}
@@ -103,16 +174,19 @@ export function ProfileMenu({ userName }: { userName?: string }) {
           className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-border bg-surface p-2 text-sm shadow-lg"
         >
           <div className="px-3 py-2">
-            <p className="truncate font-medium text-foreground" title={name}>
-              {name || "Loading…"}
-            </p>
-            {user?.email && (
-              <p className="truncate text-xs text-muted" title={user.email}>
-                {user.email}
-              </p>
-            )}
+            {presentation && <>
+              <p className="truncate font-medium text-foreground" title={presentation.name}>{presentation.name}</p>
+              {presentation.email && <p className="truncate text-xs text-muted" title={presentation.email}>{presentation.email}</p>}
+            </>}
+            {state.status === "loading" && <p role="status" className="text-muted">Loading profile…</p>}
+            {state.status === "signedOut" && <Link href="/login" className="text-link" onClick={() => setOpen(false)}>Sign in</Link>}
+            {state.status === "restricted" && <p role="alert" className="text-danger">Account access is restricted.</p>}
+            {state.status === "unavailable" && <>
+              <p role="alert" className="text-danger">Profile is temporarily unavailable.</p>
+              <button type="button" className="mt-1 text-link" onClick={loadProfile}>Retry profile</button>
+            </>}
           </div>
-          {user?.role === "admin" && (
+          {user?.role === "admin" && user.aal === "aal2" && (
             <>
               <div className="my-1 border-t border-border" />
               <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted">

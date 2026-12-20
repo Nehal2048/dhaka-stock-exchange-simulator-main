@@ -141,14 +141,14 @@ test('cursor binds owner, canonical filter, bounds, bigint key, version, expiry 
   const q = ledgerQuery({ period: 'all' }),
     token = signCursor(owner, q, effective, key);
   assert.equal(readCursor(token, owner, q).after.id, key.id);
-  assert.throws(() => readCursor(token, 'other', q), { status: 400 });
+  assert.throws(() => readCursor(token, 'other', q), { code: 'invalidInput' });
   assert.throws(
     () =>
       readCursor(token, owner, ledgerQuery({ period: 'all', symbol: 'GP' })),
-    { status: 400 },
+    { code: 'invalidInput' },
   );
   assert.throws(() => readCursor(token.slice(0, -3) + 'xxx', owner, q), {
-    status: 400,
+    code: 'invalidInput',
   });
   assert.throws(
     () =>
@@ -157,9 +157,9 @@ test('cursor binds owner, canonical filter, bounds, bigint key, version, expiry 
         owner,
         q,
       ),
-    { status: 400 },
+    { code: 'invalidInput' },
   );
-  assert.throws(() => readCursor('x'.repeat(5000), owner, q), { status: 400 });
+  assert.throws(() => readCursor('x'.repeat(5000), owner, q), { code: 'invalidInput' });
 });
 test('Model uses owner-scoped bounded RPC, preserves exact values and signs anchored continuation', async () => {
   const calls = rpc({
@@ -195,31 +195,31 @@ test('details fetch verified related record outside page filters and never accep
   assert.ok(calls.every((c) => c.p_user_id === owner && c.p_period === 'all'));
   rpc({ data: { entries: [], effective, hasMore: false }, error: null });
   await assert.rejects(new LedgerModel().readRecord(owner, 'shares:99'), {
-    status: 404,
+    code: 'notFound',
   });
   rpc({ data: { entries: [trade], effective, hasMore: false }, error: null });
   await assert.rejects(new LedgerModel().readRecord(owner, 'shares:1'), {
-    status: 503,
+    code: 'unavailable',
   });
 });
 test('missing secret, database errors and malformed exact numeric records fail safely', async () => {
   const saved = process.env.LEDGER_CURSOR_SECRET;
   delete process.env.LEDGER_CURSOR_SECRET;
   await assert.rejects(new LedgerModel().readPage(owner, ledgerQuery({})), {
-    status: 503,
+    code: 'unavailable',
   });
   process.env.LEDGER_CURSOR_SECRET = saved;
   rpc({ error: { message: 'fixture-secret-do-not-leak' }, data: null });
   await assert.rejects(
     new LedgerModel().readPage(owner, ledgerQuery({})),
-    (e) => e.status === 503 && !e.message.includes('fixture-secret'),
+    (e) => e.code === 'unavailable' && !e.message.includes('fixture-secret'),
   );
   rpc({
     data: { entries: [{ ...cash, amount: 10 }], effective, hasMore: false },
     error: null,
   });
   await assert.rejects(new LedgerModel().readPage(owner, ledgerQuery({})), {
-    status: 503,
+    code: 'unavailable',
   });
 });
 test('HTTP auth/MFA protect list and details; repeated values and client ownership rejected before read', async () => {

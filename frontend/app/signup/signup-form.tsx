@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import {
@@ -11,7 +10,6 @@ import {
 } from "../components/auth-card";
 
 export function SignupForm() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
@@ -35,7 +33,7 @@ export function SignupForm() {
         password,
       );
       if (loggedIn) {
-        router.replace("/");
+        location.replace("/dashboard");
       } else {
         setConfirmEmail(email);
       }

@@ -1,9 +1,6 @@
 import type { User } from './account.types';
 import type { AvatarOperations } from './avatar.operations';
-import {
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { DomainError } from '../../domain-error';
 import { supabase } from '../../config';
 import {
   profileFields,
@@ -26,7 +23,7 @@ export class ProfileOperations {
       .eq('id', data.user.id)
       .maybeSingle();
     if (profileError)
-      throw new ServiceUnavailableException('Profile unavailable');
+      throw new DomainError('unavailable', 'Profile unavailable');
     const { data: claims, error: claimsError } =
       await client.auth.getClaims(accessToken);
     if (claimsError || !claims) return null;
@@ -70,7 +67,7 @@ export class ProfileOperations {
         .eq('id', userId)
         .maybeSingle();
       if (error || !data)
-        throw new ServiceUnavailableException('Profile could not be loaded');
+        throw new DomainError('unavailable', 'Profile could not be loaded');
       combineProfileNames(fields, data);
     } else combineProfileNames(fields);
     const updates: Record<string, string | null> = { ...fields };
@@ -82,11 +79,11 @@ export class ProfileOperations {
       .select('id')
       .maybeSingle();
     if (error?.code === '23514')
-      throw new BadRequestException(
+      throw new DomainError('invalidInput',
         'Profile fields do not meet the account constraints',
       );
     if (error || !data)
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Profile could not be saved. Please retry.',
       );
     return { message: 'Profile saved' };

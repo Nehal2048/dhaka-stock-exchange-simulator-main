@@ -1,20 +1,18 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  ServiceUnavailableException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { DomainError } from '../../domain-error';
 import { FRONTEND_URL, supabase } from '../../config';
 import { sessionTokens, type AuthenticatedPrincipal } from './account.types';
+import { checkAuthProvider } from './identity.operations';
 import { displayName, phoneNumber } from './profile-validation';
 export class AuthOperations {
   constructor(
     private readonly identity: (
       access: string,
+      requireAccess?: boolean,
     ) => Promise<AuthenticatedPrincipal | null>,
     private readonly sessionForUser: (
       access: string,
       refresh: string,
+      requireAccess?: boolean,
     ) => Promise<ReturnType<typeof supabase>>,
   ) {}
 
@@ -22,7 +20,7 @@ export class AuthOperations {
     name = displayName(name);
     const validatedPhone = phoneNumber(phone);
     if (!validatedPhone)
-      throw new BadRequestException('Phone is required for signup');
+      throw new DomainError('invalidInput', 'Phone is required for signup');
     phone = validatedPhone;
     const { data, error } = await supabase().auth.signUp({
       email,
@@ -32,8 +30,9 @@ export class AuthOperations {
         emailRedirectTo: `${FRONTEND_URL}/login`,
       },
     });
-    if (error) throw new BadRequestException(error.message);
-    return sessionTokens(data.session);
+    checkAuthProvider(error);
+    if (error) throw new DomainError('invalidInput', 'Unable to register this account');
+    return data.session ? this.authorizedTokens(data.session) : sessionTokens(null);
   }
 
   async logIn(email: string, password: string) {
@@ -41,8 +40,9 @@ export class AuthOperations {
       email,
       password,
     });
-    if (error) throw new UnauthorizedException('Incorrect email or password');
-    return sessionTokens(data.session);
+    checkAuthProvider(error);
+    if (error || !data.session) throw new DomainError('unauthenticated', 'Incorrect email or password');
+    return this.authorizedTokens(data.session);
   }
 
   async sendPasswordReset(email: string) {
@@ -50,21 +50,22 @@ export class AuthOperations {
       redirectTo: `${FRONTEND_URL}/reset-password`,
     });
     if (error)
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Unable to request recovery. Try again later.',
       );
   }
 
-  async session(accessToken: string, refreshToken: string) {
-    const verified = await this.identity(accessToken);
-    if (!verified) throw new UnauthorizedException('Log in again');
+  async session(accessToken: string, refreshToken: string, requireAccess = true) {
+    const verified = await this.identity(accessToken, requireAccess);
+    if (!verified) throw new DomainError('unauthenticated', 'Log in again');
     const client = supabase();
     const { data, error } = await client.auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
     });
+    checkAuthProvider(error);
     if (error || data.user?.id !== verified.id)
-      throw new UnauthorizedException('Log in again');
+      throw new DomainError('unauthenticated', 'Log in again');
     return client;
   }
 
@@ -72,13 +73,19 @@ export class AuthOperations {
     const { data, error } = await supabase().auth.refreshSession({
       refresh_token: refreshToken,
     });
-    if (error || !data.session) throw new UnauthorizedException('Log in again');
-    return sessionTokens(data.session);
+    checkAuthProvider(error);
+    if (error || !data.session) throw new DomainError('unauthenticated', 'Log in again');
+    return this.authorizedTokens(data.session);
+  }
+
+  private async authorizedTokens(session: { access_token: string; refresh_token: string }) {
+    if (!(await this.identity(session.access_token))) throw new DomainError('unauthenticated', 'Log in again');
+    return sessionTokens(session);
   }
 
   async logout(accessToken: string) {
     const { error } = await supabase().auth.admin.signOut(accessToken, 'local');
-    if (error) throw new BadRequestException('Session revocation failed');
+    if (error) throw new DomainError('invalidInput', 'Session revocation failed');
   }
 
   async resetPassword(
@@ -86,10 +93,10 @@ export class AuthOperations {
     password: string,
     refreshToken: string,
   ) {
-    const client = await this.sessionForUser(accessToken, refreshToken);
+    const client = await this.sessionForUser(accessToken, refreshToken, false);
     await this.requireMfa(client);
     const { error } = await client.auth.updateUser({ password });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw new DomainError('invalidInput', error.message);
   }
 
   private async requireMfa(client: ReturnType<typeof supabase>) {
@@ -100,7 +107,7 @@ export class AuthOperations {
       !data ||
       (data.nextLevel === 'aal2' && data.currentLevel !== 'aal2')
     )
-      throw new ForbiddenException(
+      throw new DomainError('forbidden',
         'Verify your authenticator on the security page first',
       );
   }
@@ -114,12 +121,12 @@ export class AuthOperations {
     const signInTime = Date.parse(user?.last_sign_in_at ?? '');
     const age = Date.now() - signInTime;
     if (!Number.isFinite(signInTime) || age < 0 || age >= 600000)
-      throw new ForbiddenException('Log in again before changing email');
+      throw new DomainError('forbidden', 'Log in again before changing email');
     const { error } = await client.auth.updateUser(
       { email },
       { emailRedirectTo: `${FRONTEND_URL}/login` },
     );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw new DomainError('invalidInput', error.message);
     return {
       message: 'Confirm the email change using the links sent by Supabase.',
     };

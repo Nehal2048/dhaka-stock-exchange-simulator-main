@@ -1,6 +1,7 @@
 // Feature 8: Portfolio and Holdings Management · Owner: Nehal · Sprint 2
-import { Controller, Get, Header, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Req, UseFilters, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth.guard';
+import { WalletDataHttpFilter } from '../wallet-data-http.filter';
 import { HoldingModel } from '../models/holding.model';
 import { PortfolioModel } from '../models/portfolio.model';
 import { WalletMfaGuard } from '../wallet-mfa.guard';
@@ -16,6 +17,7 @@ export class PortfolioController {
 
   // GET /api/portfolio -> totals (UML Portfolio) with the holdings inside
   @Get()
+  @UseFilters(WalletDataHttpFilter)
   @Header('Cache-Control', 'private, no-store')
   getPortfolio(@Req() req: any) {
     return this.portfolioModel.getPortfolio(req.user.id);

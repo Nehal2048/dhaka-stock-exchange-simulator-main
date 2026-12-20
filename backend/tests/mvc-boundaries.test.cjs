@@ -56,14 +56,14 @@ function provider(options = {}) {
       return {
         select: (columns) => {
           selections.push(columns);
-          assert.equal(columns, 'role');
+          assert.equal(columns, 'role,suspended,suspended_until');
           return {
             eq: (column, owner) => {
               assert.equal(column, 'id');
               assert.equal(owner, id);
               return {
                 maybeSingle: async () => ({
-                  data: { role: options.role || 'user' },
+                  data: { role: options.role || 'user', suspended: false, suspended_until: null },
                   error: null,
                 }),
               };
@@ -98,7 +98,7 @@ test('principal is minimal, trusted and resolves role without profile/avatar hyd
   });
   await model.session('owner-access', 'owner-refresh');
   assert.equal(p.storage, 0);
-  assert.deepEqual(p.selections, ['role', 'role']);
+  assert.deepEqual(p.selections, ['role,suspended,suspended_until', 'role,suspended,suspended_until']);
   assert.equal(
     await (provider({ wrongOwner: true }), new UserModel()).resolveIdentity(
       'owner-access',
@@ -137,7 +137,7 @@ test('authenticated session/MFA operations never require full profile hydration'
     'synthetic-factor',
   );
   assert.equal(p.storage, 0);
-  assert.ok(p.selections.every((s) => s === 'role'));
+  assert.ok(p.selections.every((s) => s === 'role,suspended,suspended_until'));
 });
 test('HTTP logout POST invokes actual revocation; wallet authorization stays principal-only; profile endpoints hydrate explicitly', async () => {
   const { NestFactory } = require('@nestjs/core');
@@ -185,6 +185,7 @@ test('HTTP logout POST invokes actual revocation; wallet authorization stays pri
     for (const path of ['/profile', '/auth/me']) {
       const response = await fetch(base + path, { headers });
       assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
       assert.equal((await response.json()).name, 'Synthetic Owner');
     }
     assert.equal(hydrations, 2);
@@ -194,6 +195,48 @@ test('HTTP logout POST invokes actual revocation; wallet authorization stays pri
 });
 test('provider revocation failures retain existing backend status/message contract', async () => {
   const p = provider({ revokeError: true });
-  await assert.rejects(new UserModel().logout('owner-access'), { status: 400 });
+  await assert.rejects(new UserModel().logout('owner-access'), { code: 'invalidInput' });
   assert.equal(p.revocations.length, 1);
+});
+
+test('scoped HTTP filter preserves Nest response bodies for domain failures', async () => {
+  const common = require('@nestjs/common');
+  const { NestFactory } = require('@nestjs/core');
+  const { DomainError } = require('../dist/domain-error');
+  const { DomainHttpFilter } = require('../dist/domain-http.filter');
+  const cases = [
+    ['invalidInput', common.BadRequestException, 'Invalid input'],
+    ['unauthenticated', common.UnauthorizedException, undefined],
+    ['unauthenticated', common.UnauthorizedException, 'Log in again'],
+    ['forbidden', common.ForbiddenException, 'Account access is restricted'],
+    ['notFound', common.NotFoundException, 'Ledger record not found'],
+    ['conflict', common.ConflictException, 'Competition state changed'],
+    ['unavailable', common.ServiceUnavailableException, 'Service unavailable'],
+  ];
+  class FixtureController {
+    read(index) {
+      const [code, , message] = cases[index];
+      throw new DomainError(code, message);
+    }
+  }
+  common.Controller('fixture-errors')(FixtureController);
+  common.UseFilters(DomainHttpFilter)(FixtureController);
+  common.Get(':index')(FixtureController.prototype, 'read',
+    Object.getOwnPropertyDescriptor(FixtureController.prototype, 'read'));
+  common.Param('index')(FixtureController.prototype, 'read', 0);
+  class FixtureModule {}
+  common.Module({ controllers: [FixtureController] })(FixtureModule);
+  const app = await NestFactory.create(FixtureModule, { logger: false });
+  try {
+    await app.listen(0, '127.0.0.1');
+    const base = 'http://127.0.0.1:' + app.getHttpServer().address().port;
+    for (const [index, [, PreviousException, message]] of cases.entries()) {
+      const previous = new PreviousException(message);
+      const response = await fetch(base + '/fixture-errors/' + index);
+      assert.equal(response.status, previous.getStatus());
+      assert.deepEqual(await response.json(), previous.getResponse());
+    }
+  } finally {
+    await app.close();
+  }
 });

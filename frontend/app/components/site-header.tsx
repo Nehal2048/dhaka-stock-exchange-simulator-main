@@ -12,13 +12,14 @@ import { ProfileMenu } from "./profile-menu";
 // Price alerts (Feature 18) are the bell on the right; Market data sync (Feature 7, admins)
 // is in the profile menu.
 const links = [
-  { href: "/", label: "Dashboard" }, // Features 4, 8, 12 (see app/dashboard.tsx)
+  { href: "/dashboard", label: "Dashboard" }, // Features 4, 8, 12 (see app/dashboard.tsx)
   { href: "/companies", label: "Companies" }, // Feature 3 · Tahmid
   { href: "/compare", label: "Compare" }, // Feature 13 · Jubair
   { href: "/watchlist", label: "Watchlist" }, // Feature 12 · Jubair
   { href: "/news", label: "News" }, // Feature 14 · Tahmid
   { href: "/funds", label: "Funds" }, // Feature 19 · Tahmid
   { href: "/portfolio", label: "Portfolio", also: ["/trades", "/ledger"] }, // Features 8, 10, 11, 15 (Trades & Ledger are in its tabs)
+  { href: "/competitions", label: "Competitions" },
   { href: "/leaderboard", label: "Leaderboard" }, // Feature 16 · Toha
   { href: "/wallet", label: "Wallet" }, // Feature 2 · Toha
   { href: "/profile", label: "Profile" }, // Feature 1 · Toha
@@ -28,7 +29,6 @@ const links = [
 function isCurrent(pathname: string, link: (typeof links)[number]) {
   const under = (base: string) =>
     pathname === base || pathname.startsWith(`${base}/`);
-  if (link.href === "/") return pathname === "/";
   return under(link.href) || (link.also ?? []).some(under);
 }
 
@@ -64,7 +64,7 @@ export function SiteHeader({ userName }: { userName?: string }) {
     <header className="border-b border-border bg-surface">
       <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6 xl:grid-cols-[auto_minmax(0,1fr)_auto]">
         <Link
-          href="/"
+          href="/dashboard"
           aria-label="DSE Simulator home"
           className="flex w-fit items-center gap-2"
         >

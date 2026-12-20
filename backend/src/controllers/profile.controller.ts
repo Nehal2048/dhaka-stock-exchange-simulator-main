@@ -30,6 +30,8 @@ import { Transform } from 'class-transformer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '../auth.guard';
 import { UserModel } from '../models/user.model';
+import { UseFilters } from '@nestjs/common';
+import { DomainHttpFilter } from '../domain-http.filter';
 const trimText = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 export class ProfileBody {
@@ -72,10 +74,13 @@ class EmailBody extends SessionBody {
   @IsEmail() email: string;
 }
 @Controller('profile')
+@UseFilters(DomainHttpFilter)
 @UseGuards(AuthGuard)
 export class ProfileController {
   constructor(private readonly userModel: UserModel) {}
-  @Get() async get(@Req() request: any) {
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  async get(@Req() request: any) {
     const user = await this.userModel.findByToken(request.accessToken);
     if (!user) throw new UnauthorizedException('Please log in');
     return user;

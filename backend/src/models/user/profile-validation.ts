@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { DomainError } from '../../domain-error';
 
 export interface ProfileChanges {
   name?: string;
@@ -17,10 +17,10 @@ function text(
   allowEmpty = true,
 ): string {
   if (typeof value !== 'string')
-    throw new BadRequestException(`${label} must be text`);
+    throw new DomainError('invalidInput', `${label} must be text`);
   const normalized = value.trim();
   if ((!allowEmpty && !normalized) || [...normalized].length > max)
-    throw new BadRequestException(
+    throw new DomainError('invalidInput',
       `${label} must be ${allowEmpty ? 'at most' : 'between 1 and'} ${max} characters`,
     );
   return normalized;
@@ -33,12 +33,12 @@ export function phoneNumber(value: unknown): string | null {
   const normalized = text(value, 'Phone', 16);
   if (!normalized) return null;
   if (!/^(\+?88)?01[3-9]\d{8}$/.test(normalized))
-    throw new BadRequestException('Enter a valid Bangladeshi mobile number');
+    throw new DomainError('invalidInput', 'Enter a valid Bangladeshi mobile number');
   return normalized;
 }
 export function profileFields(input: unknown): ProfileFields {
   if (!input || typeof input !== 'object' || Array.isArray(input))
-    throw new BadRequestException('Profile changes must be an object');
+    throw new DomainError('invalidInput', 'Profile changes must be an object');
   const values = input as Record<string, unknown>;
   const result: ProfileFields = {};
   for (const [key, column, max] of [
@@ -53,7 +53,7 @@ export function profileFields(input: unknown): ProfileFields {
   if (Object.hasOwn(values, 'phone') && values.phone !== undefined)
     result.phone = phoneNumber(values.phone);
   if (!Object.keys(result).length)
-    throw new BadRequestException('No editable fields supplied');
+    throw new DomainError('invalidInput', 'No editable fields supplied');
   return result;
 }
 export function combineProfileNames(
@@ -67,7 +67,7 @@ export function combineProfileNames(
     fields.last_name ?? text(current.last_name ?? '', 'Last name', 60);
   const combined = `${first} ${last}`.trim();
   if ([...combined].length > 100)
-    throw new BadRequestException(
+    throw new DomainError('invalidInput',
       'First and last names together must be at most 100 characters',
     );
   fields.first_name = first;

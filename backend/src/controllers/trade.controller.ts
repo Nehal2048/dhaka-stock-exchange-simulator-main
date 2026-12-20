@@ -9,10 +9,12 @@ import {
   Query,
   Req,
   UseGuards,
+  UseFilters,
 } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsInt, IsString, Matches, Max, Min } from 'class-validator';
 import { AuthGuard } from '../auth.guard';
+import { WalletDataHttpFilter } from '../wallet-data-http.filter';
 import { TradeModel } from '../models/trade.model';
 import { WalletMfaGuard } from '../wallet-mfa.guard';
 
@@ -47,6 +49,7 @@ export class TradeController {
 
   // Price, commission, available cash and current holding for the trade panel.
   @Get('quote/:symbol')
+  @UseFilters(WalletDataHttpFilter)
   @Header('Cache-Control', 'private, no-store')
   getQuote(@Req() req: any, @Param('symbol') symbol: string) {
     return this.tradeModel.getQuote(req.user.id, symbol);

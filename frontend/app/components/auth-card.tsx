@@ -7,11 +7,13 @@ export function AuthCard({
   subtitle,
   children,
   footer,
+  showHomeLink = false,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   footer: ReactNode;
+  showHomeLink?: boolean;
 }) {
   return (
     <main className="relative flex flex-1 items-center justify-center bg-background px-4 py-12">
@@ -19,7 +21,7 @@ export function AuthCard({
         <ThemeToggle />
       </div>
       <div className="w-full max-w-md">
-        <Link href="/" className="mb-8 flex items-center justify-center gap-2">
+        <Link href="/" className="mx-auto mb-8 flex w-fit items-center justify-center gap-2 rounded-lg transition-colors hover:text-link focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
           <Logo />
           <span className="text-lg font-semibold tracking-tight">
             DSE Simulator
@@ -31,6 +33,17 @@ export function AuthCard({
             {subtitle}
           </p>
           <div className="mt-6">{children}</div>
+          {showHomeLink && (
+            <Link
+              href="/"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-border-strong px-4 py-2.5 text-sm font-semibold transition-colors hover:border-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
+                <path d="M19 12H5m7 7-7-7 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Back to home
+            </Link>
+          )}
         </div>
         <p className="mt-6 text-center text-sm text-muted">
           {footer}

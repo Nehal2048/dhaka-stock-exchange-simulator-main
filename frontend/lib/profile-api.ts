@@ -21,12 +21,14 @@ let refreshPending: Promise<void> | null = null;
 export async function profileRequest<T>(
   path: string,
   body?: object,
-  method?: "GET" | "POST" | "PATCH",
+  method?: "GET" | "POST" | "PATCH" | "PUT",
+  signal?: AbortSignal,
 ): Promise<T> {
   const initiatingSession = captureSession();
   try {
-    return await request<T>(path, body, method);
+    return await request<T>(path, body, method, signal);
   } catch (error) {
+    signal?.throwIfAborted();
     if (!sessionIsCurrent(initiatingSession))
       throw new ApiError(
         "Session request superseded. Reload before continuing.",
@@ -63,6 +65,7 @@ export async function profileRequest<T>(
         });
     }
     await refreshPending;
+    signal?.throwIfAborted();
     if (!sessionIsCurrent(initiatingSession))
       throw new ApiError(
         "Session request superseded. Reload before continuing.",
@@ -72,7 +75,7 @@ export async function profileRequest<T>(
       body && "refreshToken" in body
         ? { ...body, refreshToken: localStorage.getItem("dse.refreshToken") }
         : body;
-    return request<T>(path, nextBody, method);
+    return request<T>(path, nextBody, method, signal);
   }
 }
 export interface SecurityStatus {

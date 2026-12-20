@@ -1,8 +1,5 @@
-import {
-  Injectable,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../domain-error';
 import { supabase } from '../config';
 import { cursorReady, readCursor, signCursor } from './ledger-cursor';
 import type { LedgerEntry, LedgerPage, LedgerQuery } from './ledger.types';
@@ -33,12 +30,12 @@ export class LedgerModel {
         })
         .abortSignal(AbortSignal.timeout(15000));
     } catch {
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Ledger is temporarily unavailable',
       );
     }
     if (result.error || !result.data)
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Ledger is temporarily unavailable. Please try again or contact the simulator owner.',
       );
     const page = result.data as LedgerPage;
@@ -60,13 +57,13 @@ export class LedgerModel {
           Number.isFinite(Date.parse(value)),
       )
     )
-      throw new ServiceUnavailableException('Invalid ledger response');
+      throw new DomainError('unavailable', 'Invalid ledger response');
     for (const entry of page.entries) this.validate(entry);
     return { page, expires: cursor?.expires };
   }
   private validate(entry: LedgerEntry): void {
     const fail = () => {
-      throw new ServiceUnavailableException('Exact ledger record unavailable');
+      throw new DomainError('unavailable', 'Exact ledger record unavailable');
     };
     if (
       !['cash', 'shares'].includes(entry.kind) ||
@@ -170,7 +167,7 @@ export class LedgerModel {
     };
     const { page } = await this.fetch(owner, q, id),
       entry = page.entries[0];
-    if (!entry) throw new NotFoundException('Ledger record not found');
+    if (!entry) throw new DomainError('notFound', 'Ledger record not found');
     let relatedEntry: LedgerEntry | null = null;
     if (entry.settlement.status === 'verified') {
       const related = await this.fetch(
@@ -184,7 +181,7 @@ export class LedgerModel {
         relatedEntry.settlement.status !== 'verified' ||
         relatedEntry.settlement.relatedRecordId !== entry.id
       )
-        throw new ServiceUnavailableException(
+        throw new DomainError('unavailable',
           'Settlement changed. Reload record details.',
         );
     }

@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  ServiceUnavailableException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { DomainError } from '../../domain-error';
 import { supabase } from '../../config';
 
 // The callback resolves the facade session method at call time, retaining its
@@ -17,14 +12,14 @@ export class AvatarOperations {
   ) {}
   async avatarForViewer(viewerId: string, profileId: string) {
     if (viewerId !== profileId)
-      throw new ForbiddenException(
+      throw new DomainError('forbidden',
         'Trading-profile avatar access is not available',
       );
     if (
       process.env.PROFILE_AVATARS_ENABLED !== 'true' ||
       !(await this.avatarBucketIsPrivate())
     ) {
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Private avatar display is not enabled',
       );
     }
@@ -36,17 +31,17 @@ export class AvatarOperations {
       .eq('id', profileId)
       .maybeSingle();
     if (error)
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Avatar is temporarily unavailable',
       );
     if (!data?.avatar_path) return { avatarUrl: null, expiresIn: 0 };
     if (!this.validAvatarPath(profileId, data.avatar_path))
-      throw new ForbiddenException('Invalid avatar ownership');
+      throw new DomainError('forbidden', 'Invalid avatar ownership');
     const { data: signed, error: signError } = await client.storage
       .from('profile-avatars')
       .createSignedUrl(data.avatar_path, 300);
     if (signError || !signed?.signedUrl)
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Avatar is temporarily unavailable',
       );
     return { avatarUrl: signed.signedUrl, expiresIn: 300 };
@@ -73,20 +68,20 @@ export class AvatarOperations {
     mime: string,
   ) {
     if (process.env.PROFILE_AVATARS_ENABLED !== 'true')
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Avatar uploads await private Storage setup',
       );
     if (!(await this.avatarBucketIsPrivate()))
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Avatar uploads require a private profile-avatars bucket. Contact the simulator owner.',
       );
     const client = await this.session(accessToken, refreshToken);
     const {
       data: { user },
     } = await client.auth.getUser();
-    if (!user) throw new UnauthorizedException();
+    if (!user) throw new DomainError('unauthenticated');
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(image))
-      throw new BadRequestException('Invalid image');
+      throw new DomainError('invalidInput', 'Invalid image');
     const bytes = Buffer.from(image, 'base64');
     const signatures = {
       'image/jpeg': bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255,
@@ -102,7 +97,7 @@ export class AvatarOperations {
       bytes.length > 2 * 1024 * 1024 ||
       !signatures[mime as keyof typeof signatures]
     )
-      throw new BadRequestException('Use JPG, PNG or WebP up to 2 MB');
+      throw new DomainError('invalidInput', 'Use JPG, PNG or WebP up to 2 MB');
     const ext =
       mime === 'image/jpeg' ? 'jpg' : mime === 'image/png' ? 'png' : 'webp';
     const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
@@ -110,7 +105,7 @@ export class AvatarOperations {
       .from('profile-avatars')
       .upload(path, bytes, { contentType: mime, upsert: false });
     if (error)
-      throw new BadRequestException(
+      throw new DomainError('invalidInput',
         'Avatar upload failed. Verify Storage policies.',
       );
     const { data, error: saveError } = await supabase()
@@ -121,7 +116,7 @@ export class AvatarOperations {
       .maybeSingle();
     if (saveError || !data) {
       await client.storage.from('profile-avatars').remove([path]);
-      throw new BadRequestException('Avatar not saved');
+      throw new DomainError('invalidInput', 'Avatar not saved');
     }
     return { message: 'Avatar saved' };
   }
@@ -130,7 +125,7 @@ export class AvatarOperations {
       process.env.PROFILE_AVATARS_ENABLED !== 'true' ||
       !(await this.avatarBucketIsPrivate())
     ) {
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Private avatar management is not enabled',
       );
     }
@@ -139,7 +134,7 @@ export class AvatarOperations {
       data: { user },
       error: authError,
     } = await client.auth.getUser();
-    if (authError || !user) throw new UnauthorizedException();
+    if (authError || !user) throw new DomainError('unauthenticated');
     // No caller-supplied owner/path: delete only the session user's persisted key.
     const { data: profile, error } = await supabase()
       .from('profiles')
@@ -147,11 +142,11 @@ export class AvatarOperations {
       .eq('id', user.id)
       .maybeSingle();
     if (error || !profile)
-      throw new ServiceUnavailableException('Avatar could not be loaded');
+      throw new DomainError('unavailable', 'Avatar could not be loaded');
     const path = profile.avatar_path;
     if (!path) return { message: 'No avatar to delete' };
     if (!this.validAvatarPath(user.id, path))
-      throw new ForbiddenException('Invalid avatar ownership');
+      throw new DomainError('forbidden', 'Invalid avatar ownership');
     // Compare-and-clear avoids erasing a concurrently saved replacement.
     const { data: cleared, error: clearError } = await supabase()
       .from('profiles')
@@ -161,7 +156,7 @@ export class AvatarOperations {
       .select('id')
       .maybeSingle();
     if (clearError || !cleared)
-      throw new BadRequestException('Avatar changed. Reload before deleting.');
+      throw new DomainError('invalidInput', 'Avatar changed. Reload before deleting.');
     const { error: removeError } = await client.storage
       .from('profile-avatars')
       .remove([path]);

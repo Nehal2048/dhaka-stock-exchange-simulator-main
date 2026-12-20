@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  ServiceUnavailableException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { DomainError } from '../../domain-error';
 import type { supabase } from '../../config';
 import { sessionTokens, type AuthenticatedPrincipal } from './account.types';
 import { mandatoryMfa } from './account-security-policy';
@@ -29,18 +24,18 @@ export class MfaOperations {
         factorId,
       )
     )
-      throw new BadRequestException('Select a valid authenticator');
+      throw new DomainError('invalidInput', 'Select a valid authenticator');
     const owner = await this.identity(accessToken);
-    if (!owner) throw new UnauthorizedException('Log in again');
+    if (!owner) throw new DomainError('unauthenticated', 'Log in again');
     const client = await this.sessionForUser(accessToken, refreshToken);
     const { data: identity, error: identityError } =
       await client.auth.getUser(accessToken);
     if (identityError || identity.user?.id !== owner.id)
-      throw new UnauthorizedException('Log in again');
+      throw new DomainError('unauthenticated', 'Log in again');
     const { data: factors, error: factorError } =
       await client.auth.mfa.listFactors();
     if (factorError || !factors)
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Unable to load authenticators. Try again.',
       );
     // listFactors is user-scoped; never accept a user ID or use the admin factor API.
@@ -49,7 +44,7 @@ export class MfaOperations {
       factors.totp;
     const factor = ownedTotp.find((item) => item.id === factorId);
     if (!factor)
-      throw new BadRequestException(
+      throw new DomainError('invalidInput',
         'Authenticator not found. Reload authenticators before retrying.',
       );
     if (factor.status === 'verified') {
@@ -57,7 +52,7 @@ export class MfaOperations {
       // for mandatory-MFA accounts rather than race a last-factor count check.
       const mandatory = mandatoryMfa(owner.role, process.env.MFA_REQUIRED);
       if (mandatory)
-        throw new ForbiddenException(
+        throw new DomainError('forbidden',
           'MFA is required for this account. Self-service removal of verified authenticators is disabled.',
         );
       const { data: assurance, error: assuranceError } =
@@ -78,11 +73,11 @@ export class MfaOperations {
         assurance?.currentLevel !== 'aal2' ||
         !recentTotp
       )
-        throw new ForbiddenException(
+        throw new DomainError('forbidden',
           'Verify a fresh authenticator code below before removing this factor. Verification is required within the last ten minutes.',
         );
     } else if (factor.status !== 'unverified') {
-      throw new ForbiddenException(
+      throw new DomainError('forbidden',
         'Authenticator status could not be verified. Reload authenticators.',
       );
     }
@@ -90,25 +85,25 @@ export class MfaOperations {
       const { error } = await client.auth.mfa.unenroll({ factorId });
       if (error) {
         if (error.status === 401)
-          throw new UnauthorizedException(
+          throw new DomainError('unauthenticated',
             'Log in again and reload authenticators.',
           );
         if (error.status === 403)
-          throw new ForbiddenException(
+          throw new DomainError('forbidden',
             'Verify a fresh authenticator code before retrying removal.',
           );
-        throw new ServiceUnavailableException(
+        throw new DomainError('unavailable',
           'Unable to confirm removal. Reload authenticators before retrying.',
         );
       }
     } catch (error) {
       if (
-        error instanceof UnauthorizedException ||
-        error instanceof ForbiddenException ||
-        error instanceof ServiceUnavailableException
+        error instanceof DomainError &&
+        (error.code === 'unauthenticated' || error.code === 'forbidden' ||
+          error.code === 'unavailable')
       )
         throw error;
-      throw new ServiceUnavailableException(
+      throw new DomainError('unavailable',
         'Unable to confirm removal. Reload authenticators before retrying.',
       );
     }
@@ -169,7 +164,7 @@ export class MfaOperations {
     const client = await this.sessionForUser(accessToken, refreshToken);
     if (action === 'status') {
       const { data, error } = await client.auth.mfa.listFactors();
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw new DomainError('invalidInput', error.message);
       const { data: assurance } =
         await client.auth.mfa.getAuthenticatorAssuranceLevel();
       return {
@@ -183,11 +178,11 @@ export class MfaOperations {
         factorType: 'totp',
         friendlyName: 'DSE Simulator',
       });
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw new DomainError('invalidInput', error.message);
       return data;
     }
     if (action !== 'verify' || !factorId || !code)
-      throw new BadRequestException(
+      throw new DomainError('invalidInput',
         'Select a factor and enter its six-digit code',
       );
     const { data, error } = await client.auth.mfa.challengeAndVerify({
@@ -195,7 +190,7 @@ export class MfaOperations {
       code,
     });
     if (error)
-      throw new BadRequestException('Authenticator verification failed');
+      throw new DomainError('invalidInput', 'Authenticator verification failed');
     return sessionTokens(data);
   }
 }

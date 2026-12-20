@@ -140,6 +140,8 @@ const rows = balances.map((balanceAfter, i) => ({
         const points = chart.locator(".ledger-point");
         await points.last().waitFor();
         assert.equal(await points.count(), 12);
+        assert.equal(await page.getByText("Reserved Cash", { exact: true }).count(), 0);
+        assert.equal(await page.getByText("Realized Trading Performance", { exact: true }).count(), 0);
         await chart.scrollIntoViewIfNeeded();
         await chart.screenshot({
           path: path.join(out, phase + "-" + theme + "-" + width + ".png"),
@@ -148,9 +150,11 @@ const rows = balances.map((balanceAfter, i) => ({
           await context.close();
           continue;
         }
-        const themes = chart.getByRole("group", { name: "Wallet theme" });
-        const chosen = theme === "light" ? "Dark" : "Light";
-        const button = themes.getByRole("button", {
+        const account = page.getByRole("button", { name: "Account menu" });
+        await account.click();
+        const themes = page.getByRole("radiogroup", { name: "Color theme" });
+        const chosen = theme === "light" ? "Night" : "Day";
+        const button = themes.getByRole("radio", {
           name: chosen,
           exact: true,
         });
@@ -158,12 +162,14 @@ const rows = balances.map((balanceAfter, i) => ({
         await page.keyboard.press("Enter");
         assert.equal(
           await page.locator("html").getAttribute("data-theme"),
-          chosen.toLowerCase(),
+          theme === "light" ? "dark" : "light",
         );
-        assert.equal(await button.getAttribute("aria-pressed"), "true");
-        await themes
-          .getByRole("button", { name: "System", exact: true })
-          .click();
+        assert.equal(await button.getAttribute("aria-checked"), "true");
+        // System preference remains the fallback when no explicit choice is stored.
+        await page.evaluate(() => {
+          localStorage.removeItem("dse.theme");
+          window.dispatchEvent(new StorageEvent("storage", { key: "dse.theme" }));
+        });
         assert.equal(
           await page.evaluate(() => localStorage.getItem("dse.theme")),
           null,
@@ -173,8 +179,8 @@ const rows = balances.map((balanceAfter, i) => ({
           () => document.documentElement.dataset.theme === "dark",
         );
         await themes
-          .getByRole("button", {
-            name: theme === "light" ? "Light" : "Dark",
+          .getByRole("radio", {
+            name: theme === "light" ? "Day" : "Night",
             exact: true,
           })
           .click();
@@ -182,6 +188,7 @@ const rows = balances.map((balanceAfter, i) => ({
           await page.evaluate(() => localStorage.getItem("dse.theme")),
           theme,
         );
+        await account.click();
         await chart
           .getByRole("button", { name: "Cash movements", exact: true })
           .click();

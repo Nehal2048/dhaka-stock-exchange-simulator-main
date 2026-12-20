@@ -27,8 +27,8 @@ export class HoldingModel {
   constructor(private readonly tradeModel: TradeModel) {}
 
   // Every holding with company name, marginable flag and latest price; largest first.
-  async findByUser(userId: string): Promise<Holding[]> {
-    const rows = await this.tradeModel.findHoldings(userId);
+  async findByUser(userId: string, verifySource = false): Promise<Holding[]> {
+    const rows = await this.tradeModel.findHoldings(userId, undefined, verifySource);
     if (rows.length === 0) return [];
 
     const { data, error } = await supabase()

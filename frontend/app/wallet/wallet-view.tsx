@@ -19,7 +19,6 @@ function WalletContent({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [reference, setReference] = useState("");
-  const [range, setRange] = useState("1W");
   const filtered = rows.filter(
     (r) =>
       (!type || r.type === type) &&
@@ -42,11 +41,10 @@ function WalletContent({
       )}
       {!historyOnly && (
         <>
-          <div className="wallet-summary grid gap-4 sm:grid-cols-3">
+          <div className="wallet-summary grid gap-4 sm:grid-cols-2">
             {[
               ["Available buying power", wallet?.availableBalance],
               ["Total ledger cash", wallet?.ledgerBalance],
-              ["Reserved cash", wallet?.reservedBalance],
             ].map(([label, value]) => (
               <section className={`${card} wallet-summary-card`} key={label}>
                 <h2 className="text-xs font-semibold uppercase tracking-[0.13em] text-muted">
@@ -64,9 +62,7 @@ function WalletContent({
           <p className="text-xs text-muted">
             {wallet
               ? `Wallet updated ${new Date(wallet.updatedAt).toLocaleString()}.`
-              : "Loading requires an owner-provisioned wallet."}{" "}
-            Available and reserved amounts are reported directly by the wallet
-            ledger.
+              : "Loading requires an owner-provisioned wallet."}
           </p>
           <WalletHistoryChart
             key={wallet?.updatedAt}
@@ -74,39 +70,7 @@ function WalletContent({
             loaded={loaded}
             error={error}
           />
-          <div className="wallet-workspace">
-            <WalletCashForm userId={userId} refresh={refresh} />
-            <section className={`${card} wallet-performance`}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-semibold">Realized trading performance</h2>
-                <div
-                  role="group"
-                  aria-label="Performance period"
-                  className="wallet-period flex gap-1"
-                >
-                  {["1W", "1M", "1Y"].map((r) => (
-                    <button
-                      key={r}
-                      aria-pressed={range === r}
-                      onClick={() => setRange(r)}
-                      className={`rounded-lg border border-border-strong px-3 py-1 text-sm ${range === r ? "bg-primary text-primary-foreground" : "bg-surface"}`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="wallet-empty-mark" aria-hidden="true">
-                ↗
-              </div>
-              <p className="mt-6 text-muted">No closed trades yet.</p>
-              <p className="mt-2 text-sm text-muted">
-                {range} realized profit and loss will appear after settled
-                trades, fees and cost basis are integrated. Current market
-                changes are not realized profit.
-              </p>
-            </section>
-          </div>
+          <WalletCashForm userId={userId} refresh={refresh} />
         </>
       )}
       <section className={`${card} wallet-activity space-y-5`}>
