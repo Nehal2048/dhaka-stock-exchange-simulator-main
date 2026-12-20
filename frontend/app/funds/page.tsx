@@ -3,8 +3,8 @@
 // discount/premium to NAV and expense ratio, searchable and filterable by type. A page per
 // fund (/funds/[symbol]) with its NAV history is yours to add (copy the company page pattern).
 import type { Metadata } from "next";
-import { ComingSoon } from "../components/coming-soon";
 import { SiteHeader } from "../components/site-header";
+import { FundsDirectory } from "./funds-directory";
 
 export const metadata: Metadata = { title: "Funds · DSE Simulator" };
 
@@ -17,11 +17,7 @@ export default function FundsPage() {
         <p className="mb-6 mt-1 text-sm text-muted">
           Mutual funds and ETFs listed on the Dhaka Stock Exchange.
         </p>
-        <ComingSoon
-          feature="Mutual funds and ETFs directory"
-          owner="Tahmid"
-          sprint={4}
-        />
+        <FundsDirectory />
       </main>
     </div>
   );
